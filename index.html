@@ -307,11 +307,14 @@ var APP = {
     const recorr = S.vendas.filter(v => v.suporte && v.statusLic !== 'bloqueado').reduce((s, v) => s + num(v.suporteValor), 0);
     const cont = e => S.clientes.filter(c => (c.etapa || 'Prospecção') === e).length;
     el.innerHTML = `${typeof ASSETS !== 'undefined' ? `<img src="${ASSETS.capa}" alt="WC Desenvolvimento de Software" style="width:100%;display:block;border-radius:14px;margin-bottom:12px;box-shadow:0 6px 18px rgba(0,0,0,.25)">` : ''}<div class="grid g4" style="margin-bottom:12px"><div class="stat"><small>Vendas no mês</small><b>${vMes.length}</b></div><div class="stat"><small>Recebido no mês</small><b class="pos">${money(receb)}</b></div><div class="stat"><small>A receber</small><b class="${pend.length ? 'neg' : ''}">${money(pend.reduce((s, v) => s + valorVenda(v), 0))}</b></div><div class="stat"><small>Suporte mensal (recorrente)</small><b>${money(recorr)}</b></div></div>
+      ${(() => { const oM = S.orcamentos.filter(o => (o.data || isoDe(o.criado)).slice(0, 7) === mes), pM = S.orcamentos.filter(o => o.pedidoEm && isoDe(o.pedidoEm).slice(0, 7) === mes), fM = S.orcamentos.filter(o => o.finalizadoEm && isoDe(o.finalizadoEm).slice(0, 7) === mes), ag = S.orcamentos.filter(o => o.status === 'Pedido enviado' || o.status === 'Aprovado').length;
+        return `<div class="card" data-orcs style="cursor:pointer"><h3>🧾 Orçamentos de ${MESES[+mes.slice(5) - 1].toLowerCase()}</h3><div class="grid g4"><div class="stat"><small>Orçamentos feitos</small><b>${oM.length}</b><small>${money(oM.reduce((s, o) => s + totOrc(o).total, 0))}</small></div><div class="stat"><small>Pedidos gerados</small><b>${pM.length}</b></div><div class="stat"><small>Vendas fechadas</small><b class="pos">${fM.length}</b></div><div class="stat"><small>Conversão</small><b>${oM.length ? Math.round(fM.filter(o => oM.includes(o)).length / oM.length * 100) : 0}%</b><small>${ag} aguardando cliente</small></div></div></div>`; })()}
       <div class="card"><h3>🎯 Funil</h3><div class="grid g4">${ETAPAS.slice(0, 7).map(e => `<div class="stat" data-fu style="cursor:pointer"><small>${e}</small><b>${cont(e)}</b></div>`).join('')}</div></div>
       <div class="card"><h3>📅 Ações para hoje (${follow.length})</h3><div class="list">${follow.map(c => `<div class="it" data-id="${c.id}"><div class="av">${h(iniciais(c.nome))}</div><div class="m"><b>${h(c.nome)}</b><small>${c.proxData < hoje ? '<b class="neg">atrasado</b> · ' : ''}${h(c.proxAcao || '')} · ${h(c.etapa || '')}</small></div></div>`).join('') || '<p class="mut">Nada pendente para hoje. Bora prospectar! 💪</p>'}</div></div>
       <div class="row" style="margin-bottom:12px"><button class="btn p" id="nL">➕ Novo contato</button><button class="btn" id="nO">🧾 Novo orçamento</button><button class="btn" id="nV">💼 Nova venda</button></div>`;
     $$('[data-id]', el).forEach(b => b.onclick = () => detalheCliente(b.dataset.id));
     $$('[data-fu]', el).forEach(b => b.onclick = () => ir('funil'));
+    $$('[data-orcs]', el).forEach(b => b.onclick = () => ir('orcamentos', { f: 'Todos' }));
     $('#nL').onclick = () => formCliente({ etapa: 'Prospecção', proxData: hojeISO(), proxAcao: 'Primeiro contato' }, () => render());
     $('#nV').onclick = () => formVenda();
     $('#nO').onclick = () => formOrcamento();
@@ -320,7 +323,8 @@ var APP = {
     const vs = S.vendas.filter(v => v.dataVenda >= ini && v.dataVenda <= fim);
     const por = {}; vs.forEach(v => por[NICHOS_V[v.nicho] || '—'] = (por[NICHOS_V[v.nicho] || '—'] || 0) + valorVenda(v));
     const novos = S.clientes.filter(c => isoDe(c.criado) >= ini && isoDe(c.criado) <= fim).length;
-    el.innerHTML = `<div class="card"><h3>💼 Vendas no mês</h3><div class="grid g3"><div class="stat"><small>Contratos</small><b>${vs.length}</b></div><div class="stat"><small>Valor vendido</small><b>${money(vs.reduce((s, v) => s + valorVenda(v), 0))}</b></div><div class="stat"><small>Novos contatos</small><b>${novos}</b></div></div><div class="sep"></div>${barras(por)}</div>`;
+    const os = (S.orcamentos || []).filter(o => (o.data || '') >= ini && (o.data || '') <= fim), ps = (S.orcamentos || []).filter(o => o.pedidoEm && isoDe(o.pedidoEm) >= ini && isoDe(o.pedidoEm) <= fim);
+    el.innerHTML = `<div class="card"><h3>🧾 Orçamentos e pedidos</h3><div class="grid g3"><div class="stat"><small>Orçamentos</small><b>${os.length}</b></div><div class="stat"><small>Valor orçado</small><b>${money(os.reduce((s, o) => s + totOrc(o).total, 0))}</b></div><div class="stat"><small>Pedidos gerados</small><b>${ps.length}</b></div></div></div><div class="card"><h3>💼 Vendas no mês</h3><div class="grid g3"><div class="stat"><small>Contratos</small><b>${vs.length}</b></div><div class="stat"><small>Valor vendido</small><b>${money(vs.reduce((s, v) => s + valorVenda(v), 0))}</b></div><div class="stat"><small>Novos contatos</small><b>${novos}</b></div></div><div class="sep"></div>${barras(por)}</div>`;
   }
 };
 
@@ -850,6 +854,7 @@ function totOrc(o) {
   const extra = num(o.descontoExtra);
   return { bruto, descItens, extra, total: Math.max(0, bruto - descItens - extra) };
 }
+function numsDoc(o) { return 'Orçamento nº ' + pad4(o.numero) + (o.numeroPedido ? ' · Pedido nº ' + pad4(o.numeroPedido) : ''); }
 function numDoc(o) { return o.numeroPedido ? 'Pedido nº ' + pad4(o.numeroPedido) : 'Orçamento nº ' + pad4(o.numero); }
 function validadeOrc(o) { return somaDias(o.data || hojeISO(), parseInt(o.validade) || parseInt(S.config.orcValidade) || 7); }
 function emissor(modelo) {
@@ -866,7 +871,7 @@ function logoOrc(modelo) {
 function preencherObs(t) { return String(t || '').replace(/\{PRAZO_DIAS\}/g, S.config.prazoDias || '').replace(/\{GARANTIA_DIAS\}/g, S.config.garantiaDias || ''); }
 function itemOrc(o) {
   const c = porId('clientes', o.clienteId);
-  return `<div class="it" data-orc="${o.id}"><div class="av" style="background:${o.numeroPedido ? '#1864ab' : '#495057'}">${o.numeroPedido ? 'PD' : 'OR'}</div><div class="m"><b>${h(c?.nome || '—')}</b><small>${numDoc(o)} · ${fmtData(o.data)} · ${o.modelo === 'PJ' ? 'empresa' : 'pessoa física'}</small></div><div style="text-align:right">${chipStatus(o.status, COR_ORC)}<div><b>${money(totOrc(o).total)}</b></div></div></div>`;
+  return `<div class="it" data-orc="${o.id}"><div class="av" style="background:${o.numeroPedido ? '#1864ab' : '#495057'}">${o.numeroPedido ? 'PD' : 'OR'}</div><div class="m"><b>${h(c?.nome || '—')}</b><small>${numsDoc(o)} · ${fmtData(o.data)} · ${o.modelo === 'PJ' ? 'empresa' : 'pessoa física'}</small></div><div style="text-align:right">${chipStatus(o.status, COR_ORC)}<div><b>${money(totOrc(o).total)}</b></div></div></div>`;
 }
 
 /* ---------- produtos ---------- */
@@ -910,11 +915,9 @@ function formOrcamento(o0, clienteId) {
   const o = o0 ? JSON.parse(JSON.stringify(o0)) : { clienteId, modelo: S.config.prestadorPadrao || 'PF', data: hojeISO(), validade: parseInt(S.config.orcValidade) || 7, itens: [], descontoExtra: 0, condicoes: S.config.condicoesPadrao || '', obsSel: S.observacoes.filter(x => x.sempre).map(x => x.id), obsLivre: '', status: 'Orçamento' };
   if (!o.obsSel) o.obsSel = (o.obs || []).map(x => x.id);
   let cli = o.clienteId;
-  const prods = S.produtos.filter(p => p.ativo !== false);
-  modal(novo ? '🧾 Novo orçamento' : 'Editar ' + numDoc(o), `<form id="fo">${campoCliente(cli)}
+    modal(novo ? '🧾 Novo orçamento' : 'Editar ' + numDoc(o), `<form id="fo">${campoCliente(cli)}
     <div class="grid g3">${selectCampo('Modelo', 'modelo', [['PF', 'Pessoa física (meu CPF)'], ['PJ', 'Empresa (WC Consultoria)']], o.modelo)}${campo('Data', 'data', o.data, 'date')}${campo('Validade (dias)', 'validade', o.validade, 'text', 'inputmode="numeric"')}</div>
-    <p class="hint" style="margin:6px 0">Toque nos produtos para colocar no orçamento:</p>
-    <div class="row" id="oProds" style="margin-bottom:10px">${prods.map(p => `<button type="button" class="btn sm" data-pr="${p.id}">➕ ${h(p.nome)} · ${money(p.preco)}${descVigente(p) ? ` <span class="chip vd">${h(textoDescVigente(p))}</span>` : ''}</button>`).join('') || '<span class="hint">Nenhum produto ativo. Cadastre em Produtos.</span>'}</div>
+    <div class="row sp" style="margin:8px 0 6px"><b>Produtos do orçamento</b><button type="button" class="btn p" id="addProd">➕ Adicionar produto</button></div>
     <div class="itens" id="oItens"></div>
     <div class="grid g2"><label class="f"><span>💸 Desconto no total do orçamento (toque em R$ / % para trocar)</span><div id="dxBox" style="display:flex;gap:6px"></div></label>${campo('Condições de pagamento', 'condicoes', o.condicoes)}</div>
     <div id="oTot" class="card" style="background:#fafbfc"></div>
@@ -924,7 +927,7 @@ function formOrcamento(o0, clienteId) {
     largo: true,
     onMount: el => {
       const desItens = () => {
-        $('#oItens', el).innerHTML = o.itens.length ? `<div class="ln orc hint"><span>Produto</span><span>Qtd</span><span>Valor un.</span><span>Desconto (un.)</span><span></span></div>` + o.itens.map((i, k) => `<div class="ln orc"><input data-k="${k}" data-f="nome" value="${h(i.nome)}"><input data-m="decimal" data-k="${k}" data-f="qtd" value="${String(i.qtd).replace('.', ',')}" inputmode="decimal"><input data-m="dinheiro" data-k="${k}" data-f="preco" value="${dec(i.preco)}" inputmode="decimal"><div style="display:flex;gap:4px;min-width:0">${i.descTipo === '%' ? `<input data-m="decimal" data-k="${k}" data-f="descPct" value="${i.descPct ? String(i.descPct).replace('.', ',') : ''}" placeholder="0" inputmode="decimal">` : `<input data-m="dinheiro" data-k="${k}" data-f="desc" value="${i.desc ? dec(i.desc) : ''}" placeholder="R$ 0,00" inputmode="decimal">`}<button type="button" class="btn sm" data-dt="${k}" title="Trocar entre R$ e %" style="padding:6px 8px;flex:none">${i.descTipo === '%' ? '%' : 'R$'}</button></div><button type="button" class="btn sm err" data-rm="${k}">✕</button></div>`).join('') : '<p class="mut" style="margin:4px 0 10px">Nenhum produto no orçamento ainda.</p>';
+        $('#oItens', el).innerHTML = o.itens.length ? `<div class="ln orc hint"><span>Produto</span><span>Qtd</span><span>Valor un.</span><span>Desconto (un.)</span><span></span></div>` + o.itens.map((i, k) => `<div class="ln orc"><input data-k="${k}" data-f="nome" value="${h(i.nome)}"><input data-m="decimal" data-k="${k}" data-f="qtd" value="${String(i.qtd).replace('.', ',')}" inputmode="decimal"><input data-m="dinheiro" data-k="${k}" data-f="preco" value="${dec(i.preco)}" inputmode="decimal"><div style="display:flex;gap:4px;min-width:0">${i.descTipo === '%' ? `<input data-m="decimal" data-k="${k}" data-f="descPct" value="${i.descPct ? String(i.descPct).replace('.', ',') : ''}" placeholder="0" inputmode="decimal">` : `<input data-m="dinheiro" data-k="${k}" data-f="desc" value="${i.desc ? dec(i.desc) : ''}" placeholder="R$ 0,00" inputmode="decimal">`}<button type="button" class="btn sm" data-dt="${k}" title="Trocar entre R$ e %" style="padding:6px 8px;flex:none">${i.descTipo === '%' ? '%' : 'R$'}</button></div><button type="button" class="btn sm err" data-rm="${k}">✕</button></div>`).join('') : '<p class="mut" style="margin:4px 0 10px">Nenhum produto ainda. Toque em <b>➕ Adicionar produto</b>.</p>';
         $$('[data-f]', $('#oItens', el)).forEach(inp => inp.oninput = () => { const i = o.itens[inp.dataset.k]; i[inp.dataset.f] = inp.dataset.f === 'nome' ? inp.value : num(inp.value); recalcItem(i); desTot(); });
         $$('[data-dt]', el).forEach(b => b.onclick = () => { const i = o.itens[+b.dataset.dt]; if (i.descTipo === '%') { i.descTipo = 'R$'; } else { i.descTipo = '%'; i.descPct = num(i.preco) ? Math.round(num(i.desc) / num(i.preco) * 10000) / 100 : 0; } recalcItem(i); desItens(); desTot(); });
         $$('[data-rm]', el).forEach(b => b.onclick = () => { o.itens.splice(+b.dataset.rm, 1); desItens(); desTot(); });
@@ -943,13 +946,26 @@ function formOrcamento(o0, clienteId) {
         $('#oObs', el).innerHTML = S.observacoes.map(ob => `<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer"><input type="checkbox" data-ob="${ob.id}"${o.obsSel.includes(ob.id) ? ' checked' : ''} style="margin-top:3px"><span><b style="font-size:14px">${h(ob.titulo)}</b><br><small class="mut">${h(preencherObs(ob.texto))}</small></span></label>`).join('') || '<p class="hint">Nenhuma observação pronta cadastrada.</p>';
         $$('[data-ob]', el).forEach(cb => cb.onchange = () => { o.obsSel = o.obsSel.filter(x => x !== cb.dataset.ob); if (cb.checked) o.obsSel.push(cb.dataset.ob); });
       };
-      $$('[data-pr]', el).forEach(b => b.onclick = () => {
-        const p = porId('produtos', b.dataset.pr); if (!p) return;
+      const addProduto = p => {
         const ja = o.itens.find(i => i.produtoId === p.id);
         if (ja) ja.qtd = num(ja.qtd) + 1; else o.itens.push({ produtoId: p.id, nome: p.nome, descricao: p.descricao || '', nicho: p.nicho || '', qtd: 1, preco: num(p.preco), desc: descVigente(p), descTipo: descVigente(p) && p.descTipo === '%' ? '%' : 'R$', descPct: descVigente(p) && p.descTipo === '%' ? num(p.descValor) : 0 });
         (p.obsIds || []).forEach(id => { if (!o.obsSel.includes(id)) o.obsSel.push(id); });
-        desItens(); desTot(); desObs(); toast(p.nome + ' adicionado', 'ok');
-      });
+        desItens(); desTot(); desObs();
+      };
+      const escolherProdutos = () => {
+        const lista = () => S.produtos.filter(p => p.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+        const qtdNo = id => num((o.itens.find(i => i.produtoId === id) || {}).qtd);
+        const linha = p => `<div class="it" data-ad="${p.id}"><div class="av" style="background:${COR_NICHO[p.nicho] || '#495057'}">${p.nicho ? h((SIGLA_V[p.nicho] || '??').toUpperCase()) : '＋'}</div><div class="m"><b>${h(p.nome)}</b><small>${money(p.preco)}${descVigente(p) ? ` · <span class="chip vd">${h(textoDescVigente(p))}</span>` : ''}${p.descricao ? ' · ' + h(p.descricao.slice(0, 60)) + (p.descricao.length > 60 ? '…' : '') : ''}</small></div><span class="chip ${qtdNo(p.id) ? 'vd' : 'cz'}" data-q="${p.id}">${qtdNo(p.id) ? '✓ ' + String(qtdNo(p.id)).replace('.', ',') + ' no orçamento' : 'Adicionar'}</span></div>`;
+        modal('➕ Adicionar produto', `<input class="i search" id="bP" placeholder="🔎 Buscar produto"><div class="list" id="lP"></div><p class="hint">Toque em um produto para colocar no orçamento. Tocar de novo aumenta a quantidade.</p>`, {
+          onMount: m => {
+            const des = () => { const q = norm($('#bP', m).value); const l = lista().filter(p => !q || norm(p.nome).includes(q) || norm(p.descricao).includes(q)); $('#lP', m).innerHTML = l.map(linha).join('') || '<div class="empty">Nenhum produto encontrado.<br>Cadastre em <b>📦 Novo produto</b>.</div>';
+              $$('[data-ad]', m).forEach(b => b.onclick = () => { const p = porId('produtos', b.dataset.ad); addProduto(p); const ch = $(`[data-q="${p.id}"]`, m); ch.className = 'chip vd'; ch.textContent = '✓ ' + String(qtdNo(p.id)).replace('.', ',') + ' no orçamento'; toast(p.nome + ' adicionado', 'ok'); }); };
+            $('#bP', m).oninput = des; des();
+          },
+          botoes: [{ texto: '📦 Novo produto', acao: () => formProduto() }, { texto: '✔ Concluir', classe: 'p' }]
+        });
+      };
+      $('#addProd', el).onclick = escolherProdutos;
       desExtra();
       $('#cliBtn', el).onclick = () => escolherCliente(c => { cli = c.id; $('#cliNome', el).innerHTML = `<b>${h(c.nome)}</b> <small class="mut">${h(fmtTel(c.telefone))}</small>`; if (c.cpf && soDigitos(c.cpf).length === 14 && novo) { } });
       desItens(); desTot(); desObs();
@@ -1153,7 +1169,7 @@ function detalheOrcamento(id) {
   const o = porId('orcamentos', id); if (!o) return; const c = porId('clientes', o.clienteId); const t = totOrc(o);
   const st = o.status || 'Orçamento';
   const linhaTempo = [['Orçamento', o.criado], ['Pedido enviado', o.pedidoEm], ['Aprovado', o.aprovadoEm], ['Finalizado', o.finalizadoEm]];
-  modal(`🧾 ${numDoc(o)}`, `<div class="row">${chipStatus(st, COR_ORC)}<span class="chip">${o.modelo === 'PJ' ? '🏢 Empresa' : '👤 Pessoa física'}</span>${o.numeroPedido ? `<span class="chip">ref. orçamento nº ${pad4(o.numero)}</span>` : ''}</div>
+  modal(`🧾 ${numDoc(o)}`, `<div class="row">${chipStatus(st, COR_ORC)}<span class="chip">${o.modelo === 'PJ' ? '🏢 Empresa' : '👤 Pessoa física'}</span><span class="chip az">Orçamento nº ${pad4(o.numero)}</span>${o.numeroPedido ? `<span class="chip rx">Pedido nº ${pad4(o.numeroPedido)}</span>` : '<span class="chip">Pedido: ainda não gerado</span>'}</div>
     <div class="row" style="margin:10px 0;gap:4px;font-size:12px">${linhaTempo.map(([n, d], i) => `<span class="chip ${d ? 'vd' : 'cz'}">${i + 1}. ${n}${d ? ' · ' + (typeof d === 'number' ? fmtData(isoDe(d)) : fmtData(d)) : ''}</span>`).join('')}</div>
     <dl class="kv"><dt>Cliente</dt><dd><b>${h(c?.nome || '—')}</b>${c?.email ? ' · ' + h(c.email) : ' · <span class="neg">sem e-mail</span>'}</dd><dt>Data</dt><dd>${fmtData(o.data)}${!o.numeroPedido ? ` · válido até ${fmtData(validadeOrc(o))}` : ''}</dd>${o.aprovacaoNota ? `<dt>Aprovação</dt><dd>${h(o.aprovacaoNota)}</dd>` : ''}${o.motivoRecusa ? `<dt>Recusa</dt><dd>${h(o.motivoRecusa)}</dd>` : ''}</dl>
     <table class="t" style="margin-top:10px"><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Subtotal</th></tr>${o.itens.map(i => `<tr><td>${h(i.nome)}${num(i.desc) ? ` <span class="chip vd">-${money(num(i.desc) * num(i.qtd))}</span>` : ''}</td><td class="n">${String(i.qtd).replace('.', ',')}</td><td class="n">${money(num(i.qtd) * (num(i.preco) - num(i.desc)))}</td></tr>`).join('')}</table>
