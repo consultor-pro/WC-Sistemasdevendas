@@ -179,8 +179,8 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
 .itens .ln{display:grid;grid-template-columns:1fr 64px 96px 34px;gap:6px;margin-bottom:6px;align-items:center}
 .itens .ln.tp{grid-template-columns:96px 1fr 60px 92px 34px}
 @media(max-width:520px){.itens .ln.tp{grid-template-columns:1fr 60px 92px 34px}.itens .ln.tp select{grid-column:1/-1}}
-.itens .ln.orc{grid-template-columns:1fr 60px 100px 96px 34px}
-@media(max-width:560px){.itens .ln.orc{grid-template-columns:1fr 1fr 1fr 34px}.itens .ln.orc>:first-child{grid-column:1/-1}}
+.itens .ln.orc{grid-template-columns:1fr 60px 100px 140px 34px}
+@media(max-width:560px){.itens .ln.orc{grid-template-columns:52px 1fr 1.3fr 34px}.itens .ln.orc>:first-child{grid-column:1/-1}}
 .itens .ln.hint span{font-size:11px}
 .itens .ln input,.itens .ln select{padding:8px;border:1px solid var(--bd);border-radius:8px;width:100%;min-width:0}
 .tot{font-size:18px;font-weight:700;text-align:right;margin-top:6px}
@@ -243,7 +243,7 @@ var APP = {
   categoriasEntrada: ['Venda de sistema', 'Suporte mensal', 'Personalização', 'Outros'],
   categoriasSaida: ['Taxas de cartão', 'Anúncios', 'Combustível', 'Contador', 'Impostos', 'Outros'],
   camposCliente: [
-    { label: 'Nicho', name: 'nicho', type: 'select', opcoes: [['', '—'], ...Object.entries(NICHOS_V).map(([k, v]) => [k, v.replace('Sistema ', '')])] },
+    { label: 'Nicho', name: 'nicho', type: 'select', get opcoes() { return [['', '—'], ...Object.entries(NICHOS_V).map(([k, v]) => [k, v.replace('Sistema ', '')])]; } },
     { label: 'Etapa do funil', name: 'etapa', type: 'select', opcoes: ETAPAS },
     { label: 'Razão social (se tiver)', name: 'razao' },
     { label: 'Responsável (quem assina)', name: 'responsavel' },
@@ -789,6 +789,36 @@ const OBS_PADRAO = [
   ['Licença de uso', 'O sistema é licenciado para uso exclusivo do cliente e não pode ser copiado, revendido ou repassado a terceiros.', false]
 ];
 const pad4 = n => String(n || 0).padStart(4, '0');
+const CORES_TIPO = ['#7048e8', '#0c8599', '#2f9e44', '#e8590c', '#c2255c', '#1864ab', '#5f3dc4', '#087f5b', '#9c36b5', '#495057'];
+// Tipos de sistema criados por você (além dos 4 com gerador automático). Ficam em S.config.tiposSistema e vão no backup.
+function aplicarTiposExtras() {
+  (S?.config?.tiposSistema || []).forEach(t => { NICHOS_V[t.id] = t.nome; SIGLA_V[t.id] = t.sigla; COR_NICHO[t.id] = t.cor; });
+}
+function novoTipoSistema(cb) {
+  modal('➕ Novo tipo de sistema', `${campo('Nome do sistema', 'tn', '', 'text', 'placeholder="Ex.: Meu Salão, MasterDriver360, CRM de vendas"')}<p class="hint">Ele passa a aparecer nos produtos, vendas e licenças. O gerador automático (⚙️ Gerar sistema) continua só para Oficina, Assistência, Barbearia e Lanchonete; os outros você publica como já faz.</p>`, {
+    botoes: [{ texto: 'Cancelar', acao: () => cb && cb(null) }, { texto: 'Criar', classe: 'p', acao: (f, m) => {
+      const nome = $('[name=tn]', m).value.trim(); if (!nome) { toast('Digite o nome', 'erro'); return false; }
+      const id = 'x-' + slug(nome); if (NICHOS_V[id]) { cb && cb(id); return; }
+      const sig = nome.replace(/^sistema\s+/i, '').replace(/[^A-Za-zÀ-ú0-9 ]/g, '').split(/\s+/).filter(Boolean); const sigla = (sig.length > 1 ? sig[0][0] + sig[1][0] : (sig[0] || 'xx').slice(0, 2)).toLowerCase();
+      const t = { id, nome, sigla, cor: CORES_TIPO[(S.config.tiposSistema || []).length % CORES_TIPO.length] };
+      S.config.tiposSistema = [...(S.config.tiposSistema || []), t]; salvar(); aplicarTiposExtras(); toast('Tipo criado: ' + nome, 'ok'); cb && cb(id);
+    } }]
+  });
+}
+function gerenciarTipos() {
+  const ts = S.config.tiposSistema || [];
+  modal('🗂️ Tipos de sistema', `<p class="hint">Os 4 primeiros têm gerador automático. Os seus podem ser renomeados ou excluídos (se nenhum produto ou venda usar).</p>
+    <div class="list">${Object.entries(NICHOS_V).filter(([k]) => !k.startsWith('x-')).map(([k, n]) => `<div class="it" style="cursor:default"><div class="av" style="background:${COR_NICHO[k]}">${SIGLA_V[k].toUpperCase()}</div><div class="m"><b>${h(n)}</b><small>gerador automático</small></div></div>`).join('')}
+    ${ts.map(t => `<div class="it" style="cursor:default"><div class="av" style="background:${t.cor}">${h(t.sigla.toUpperCase())}</div><div class="m"><input class="i" data-tn="${t.id}" value="${h(t.nome)}"></div><button class="btn sm err" data-tx="${t.id}">🗑️</button></div>`).join('')}</div>`, {
+    largo: true,
+    onMount: (el, fechar) => $$('[data-tx]', el).forEach(b => b.onclick = () => {
+      const id = b.dataset.tx; const uso = S.produtos.some(p => p.nicho === id) || S.vendas.some(v => v.nicho === id);
+      if (uso) { toast('Este tipo está em uso por produtos ou vendas', 'erro'); return; }
+      S.config.tiposSistema = ts.filter(t => t.id !== id); delete NICHOS_V[id]; salvar(); fechar(); gerenciarTipos();
+    }),
+    botoes: [{ texto: '➕ Novo tipo', acao: () => novoTipoSistema(() => gerenciarTipos()) }, { texto: 'Salvar nomes', classe: 'p', acao: (f, m) => { $$('[data-tn]', m).forEach(i => { const t = ts.find(x => x.id === i.dataset.tn); if (t && i.value.trim()) t.nome = i.value.trim(); }); S.config.tiposSistema = ts; salvar(); aplicarTiposExtras(); render(); toast('Tipos salvos', 'ok'); } }]
+  });
+}
 
 function garantirCatalogo() {
   if (S.meta.catalogoOrc) return;
@@ -808,6 +838,12 @@ function descVigente(p) {
   return p.descTipo === '%' ? Math.round(num(p.preco) * v) / 100 : v;
 }
 function textoDescVigente(p) { const d = descVigente(p); if (!d) return ''; return (p.descTipo === '%' ? `-${String(p.descValor).replace('.', ',')}%` : `-${money(d)}`) + (p.descAte ? ` até ${fmtData(p.descAte)}` : ''); }
+function recalcItem(i) { if (i.descTipo === '%') { const p = Math.min(100, Math.max(0, num(i.descPct))); i.descPct = p; i.desc = Math.round(num(i.preco) * p) / 100; } }
+function calcExtra(o) {
+  if (o.descExtraTipo !== '%') return;
+  const bruto = (o.itens || []).reduce((s, i) => s + num(i.qtd) * num(i.preco), 0), di = (o.itens || []).reduce((s, i) => s + num(i.qtd) * num(i.desc), 0);
+  o.descExtraPct = Math.min(100, Math.max(0, num(o.descExtraPct))); o.descontoExtra = Math.round((bruto - di) * o.descExtraPct) / 100;
+}
 function totOrc(o) {
   const bruto = (o.itens || []).reduce((s, i) => s + num(i.qtd) * num(i.preco), 0);
   const descItens = (o.itens || []).reduce((s, i) => s + num(i.qtd) * num(i.desc), 0);
@@ -839,15 +875,17 @@ function formProduto(p) {
   modal(novo ? '📦 Novo produto' : 'Editar produto', `<form id="fpr">
     ${campo('Nome do produto *', 'nome', p.nome || '')}
     ${campo('Descrição (vai no orçamento)', 'descricao', p.descricao || '', 'textarea')}
-    <div class="grid g2">${campo('Preço (R$)', 'preco', p.preco ? dec(p.preco) : '', 'text', 'inputmode="decimal"')}${selectCampo('É um sistema? (gera licença ao vender)', 'nicho', [['', 'Não (serviço/avulso)'], ...Object.entries(NICHOS_V)], p.nicho || '')}</div>
+    <div class="grid g2">${campo('Preço (R$)', 'preco', p.preco ? dec(p.preco) : '', 'text', 'inputmode="decimal"')}${selectCampo('Tipo (sistema gera licença ao vender)', 'nicho', [['', 'Serviço / avulso (não é sistema)'], ...Object.entries(NICHOS_V), ['__novo', '➕ Criar novo tipo de sistema…']], p.nicho || '')}</div>
     <p class="hint" style="margin:4px 0 6px"><b>Desconto vigente</b> (entra sozinho no orçamento enquanto valer)</p>
     <div class="grid g3">${selectCampo('Tipo', 'descTipo', [['R$', 'Valor (R$)'], ['%', 'Porcentagem (%)']], p.descTipo || 'R$')}${campo('Desconto', 'descValor', p.descValor ? String(p.descValor).replace('.', ',') : '', 'text', 'inputmode="decimal" data-m="decimal"')}${campo('Válido até (opcional)', 'descAte', p.descAte || '', 'date')}</div>
     <p class="hint" style="margin:4px 0 6px"><b>Observações que entram junto</b> quando este produto for colocado no orçamento</p>
     <div class="checks">${S.observacoes.map(ob => `<label><input type="checkbox" name="obsIds" data-multi="1" value="${ob.id}"${(p.obsIds || []).includes(ob.id) ? ' checked' : ''}> ${h(ob.titulo)}</label>`).join('') || '<span class="hint">Cadastre observações na aba Observações.</span>'}</div>
     <label class="row" style="margin:12px 0 0"><input type="checkbox" name="ativo"${p.ativo !== false ? ' checked' : ''}> Produto ativo (aparece para montar orçamentos)</label></form>`, {
     largo: true,
+    onMount: el => { const sel = $('[name=nicho]', el); let ant = sel.value; sel.onchange = () => { if (sel.value !== '__novo') { ant = sel.value; return; } novoTipoSistema(id => { if (id) { if (![...sel.options].some(o => o.value === id)) sel.add(new Option(NICHOS_V[id], id), sel.options[sel.options.length - 1]); sel.value = id; ant = id; } else sel.value = ant; }); }; },
     botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir este produto? Orçamentos já feitos não mudam.', () => { remover('produtos', p.id); render(); }) }]), { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
       const d = lerForm($('#fpr')); if (!d.nome) { toast('Informe o nome', 'erro'); return false; }
+      if (d.nicho === '__novo') d.nicho = '';
       d.preco = num(d.preco); d.descValor = num(String(d.descValor || '').replace(',', '.')); d.obsIds = d.obsIds || [];
       upsert('produtos', Object.assign(p, d)); toast('Produto salvo', 'ok'); render();
     } }]
@@ -878,7 +916,7 @@ function formOrcamento(o0, clienteId) {
     <p class="hint" style="margin:6px 0">Toque nos produtos para colocar no orçamento:</p>
     <div class="row" id="oProds" style="margin-bottom:10px">${prods.map(p => `<button type="button" class="btn sm" data-pr="${p.id}">➕ ${h(p.nome)} · ${money(p.preco)}${descVigente(p) ? ` <span class="chip vd">${h(textoDescVigente(p))}</span>` : ''}</button>`).join('') || '<span class="hint">Nenhum produto ativo. Cadastre em Produtos.</span>'}</div>
     <div class="itens" id="oItens"></div>
-    <div class="grid g2">${campo('Desconto adicional (R$)', 'descontoExtra', o.descontoExtra ? dec(o.descontoExtra) : '', 'text', 'inputmode="decimal"')}${campo('Condições de pagamento', 'condicoes', o.condicoes)}</div>
+    <div class="grid g2"><label class="f"><span>💸 Desconto no total do orçamento (toque em R$ / % para trocar)</span><div id="dxBox" style="display:flex;gap:6px"></div></label>${campo('Condições de pagamento', 'condicoes', o.condicoes)}</div>
     <div id="oTot" class="card" style="background:#fafbfc"></div>
     <p class="hint" style="margin:6px 0"><b>Observações</b> (as dos produtos já vêm marcadas; marque ou desmarque à vontade)</p>
     <div id="oObs"></div>
@@ -886,13 +924,20 @@ function formOrcamento(o0, clienteId) {
     largo: true,
     onMount: el => {
       const desItens = () => {
-        $('#oItens', el).innerHTML = o.itens.length ? `<div class="ln orc hint"><span>Produto</span><span>Qtd</span><span>Valor un.</span><span>Desc. un.</span><span></span></div>` + o.itens.map((i, k) => `<div class="ln orc"><input data-k="${k}" data-f="nome" value="${h(i.nome)}"><input data-m="decimal" data-k="${k}" data-f="qtd" value="${String(i.qtd).replace('.', ',')}" inputmode="decimal"><input data-m="dinheiro" data-k="${k}" data-f="preco" value="${dec(i.preco)}" inputmode="decimal"><input data-m="dinheiro" data-k="${k}" data-f="desc" value="${i.desc ? dec(i.desc) : ''}" placeholder="0,00" inputmode="decimal"><button type="button" class="btn sm err" data-rm="${k}">✕</button></div>`).join('') : '<p class="mut" style="margin:4px 0 10px">Nenhum produto no orçamento ainda.</p>';
-        $$('[data-f]', $('#oItens', el)).forEach(inp => inp.oninput = () => { const i = o.itens[inp.dataset.k]; i[inp.dataset.f] = inp.dataset.f === 'nome' ? inp.value : num(inp.value); desTot(); });
+        $('#oItens', el).innerHTML = o.itens.length ? `<div class="ln orc hint"><span>Produto</span><span>Qtd</span><span>Valor un.</span><span>Desconto (un.)</span><span></span></div>` + o.itens.map((i, k) => `<div class="ln orc"><input data-k="${k}" data-f="nome" value="${h(i.nome)}"><input data-m="decimal" data-k="${k}" data-f="qtd" value="${String(i.qtd).replace('.', ',')}" inputmode="decimal"><input data-m="dinheiro" data-k="${k}" data-f="preco" value="${dec(i.preco)}" inputmode="decimal"><div style="display:flex;gap:4px;min-width:0">${i.descTipo === '%' ? `<input data-m="decimal" data-k="${k}" data-f="descPct" value="${i.descPct ? String(i.descPct).replace('.', ',') : ''}" placeholder="0" inputmode="decimal">` : `<input data-m="dinheiro" data-k="${k}" data-f="desc" value="${i.desc ? dec(i.desc) : ''}" placeholder="R$ 0,00" inputmode="decimal">`}<button type="button" class="btn sm" data-dt="${k}" title="Trocar entre R$ e %" style="padding:6px 8px;flex:none">${i.descTipo === '%' ? '%' : 'R$'}</button></div><button type="button" class="btn sm err" data-rm="${k}">✕</button></div>`).join('') : '<p class="mut" style="margin:4px 0 10px">Nenhum produto no orçamento ainda.</p>';
+        $$('[data-f]', $('#oItens', el)).forEach(inp => inp.oninput = () => { const i = o.itens[inp.dataset.k]; i[inp.dataset.f] = inp.dataset.f === 'nome' ? inp.value : num(inp.value); recalcItem(i); desTot(); });
+        $$('[data-dt]', el).forEach(b => b.onclick = () => { const i = o.itens[+b.dataset.dt]; if (i.descTipo === '%') { i.descTipo = 'R$'; } else { i.descTipo = '%'; i.descPct = num(i.preco) ? Math.round(num(i.desc) / num(i.preco) * 10000) / 100 : 0; } recalcItem(i); desItens(); desTot(); });
         $$('[data-rm]', el).forEach(b => b.onclick = () => { o.itens.splice(+b.dataset.rm, 1); desItens(); desTot(); });
       };
       const desTot = () => {
-        o.descontoExtra = num($('[name=descontoExtra]', el).value); const t = totOrc(o);
-        $('#oTot', el).innerHTML = `<div class="row sp"><span>Subtotal</span><b>${money(t.bruto)}</b></div>${t.descItens ? `<div class="row sp"><span>Descontos dos produtos</span><b class="neg">- ${money(t.descItens)}</b></div>` : ''}${t.extra ? `<div class="row sp"><span>Desconto adicional</span><b class="neg">- ${money(t.extra)}</b></div>` : ''}<div class="tot">Total ${money(t.total)}</div>`;
+        calcExtra(o); const t = totOrc(o);
+        $('#oTot', el).innerHTML = `<div class="row sp"><span>Subtotal</span><b>${money(t.bruto)}</b></div>${t.descItens ? `<div class="row sp"><span>Descontos dos produtos</span><b class="neg">- ${money(t.descItens)}</b></div>` : ''}${t.extra ? `<div class="row sp"><span>Desconto no total${o.descExtraTipo === '%' ? ` (${String(o.descExtraPct).replace('.', ',')}%)` : ''}</span><b class="neg">- ${money(t.extra)}</b></div>` : ''}<div class="tot">Total ${money(t.total)}</div>${t.descItens + t.extra ? `<p class="hint" style="text-align:right;margin:2px 0 0">Economia do cliente: <b>${money(t.descItens + t.extra)}</b> (${(Math.round((t.descItens + t.extra) / (t.bruto || 1) * 1000) / 10).toString().replace('.', ',')}%)</p>` : ''}`;
+      };
+      const desExtra = () => {
+        const pct = o.descExtraTipo === '%';
+        $('#dxBox', el).innerHTML = `${pct ? `<input class="i" id="dxV" data-m="decimal" inputmode="decimal" placeholder="Ex.: 10" value="${o.descExtraPct ? String(o.descExtraPct).replace('.', ',') : ''}">` : `<input class="i" id="dxV" data-m="dinheiro" inputmode="decimal" placeholder="R$ 0,00" value="${o.descontoExtra ? dec(o.descontoExtra) : ''}">`}<button type="button" class="btn" id="dxT" style="flex:none;min-width:56px;justify-content:center">${pct ? '%' : 'R$'}</button>`;
+        $('#dxV', el).oninput = e => { if (pct) o.descExtraPct = num(e.target.value); else o.descontoExtra = num(e.target.value); desTot(); };
+        $('#dxT', el).onclick = () => { const t = totOrc(o); const base = t.bruto - t.descItens; if (pct) { o.descExtraTipo = 'R$'; } else { o.descExtraTipo = '%'; o.descExtraPct = base ? Math.round(num(o.descontoExtra) / base * 10000) / 100 : 0; } desExtra(); desTot(); };
       };
       const desObs = () => {
         $('#oObs', el).innerHTML = S.observacoes.map(ob => `<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer"><input type="checkbox" data-ob="${ob.id}"${o.obsSel.includes(ob.id) ? ' checked' : ''} style="margin-top:3px"><span><b style="font-size:14px">${h(ob.titulo)}</b><br><small class="mut">${h(preencherObs(ob.texto))}</small></span></label>`).join('') || '<p class="hint">Nenhuma observação pronta cadastrada.</p>';
@@ -901,11 +946,11 @@ function formOrcamento(o0, clienteId) {
       $$('[data-pr]', el).forEach(b => b.onclick = () => {
         const p = porId('produtos', b.dataset.pr); if (!p) return;
         const ja = o.itens.find(i => i.produtoId === p.id);
-        if (ja) ja.qtd = num(ja.qtd) + 1; else o.itens.push({ produtoId: p.id, nome: p.nome, descricao: p.descricao || '', nicho: p.nicho || '', qtd: 1, preco: num(p.preco), desc: descVigente(p) });
+        if (ja) ja.qtd = num(ja.qtd) + 1; else o.itens.push({ produtoId: p.id, nome: p.nome, descricao: p.descricao || '', nicho: p.nicho || '', qtd: 1, preco: num(p.preco), desc: descVigente(p), descTipo: descVigente(p) && p.descTipo === '%' ? '%' : 'R$', descPct: descVigente(p) && p.descTipo === '%' ? num(p.descValor) : 0 });
         (p.obsIds || []).forEach(id => { if (!o.obsSel.includes(id)) o.obsSel.push(id); });
         desItens(); desTot(); desObs(); toast(p.nome + ' adicionado', 'ok');
       });
-      $('[name=descontoExtra]', el).oninput = desTot;
+      desExtra();
       $('#cliBtn', el).onclick = () => escolherCliente(c => { cli = c.id; $('#cliNome', el).innerHTML = `<b>${h(c.nome)}</b> <small class="mut">${h(fmtTel(c.telefone))}</small>`; if (c.cpf && soDigitos(c.cpf).length === 14 && novo) { } });
       desItens(); desTot(); desObs();
     },
@@ -913,8 +958,8 @@ function formOrcamento(o0, clienteId) {
       const d = lerForm($('#fo'));
       if (!cli) { toast('Escolha o cliente', 'erro'); return false; }
       if (!o.itens.length) { toast('Coloque pelo menos um produto', 'erro'); return false; }
-      o.itens = o.itens.filter(i => String(i.nome).trim()).map(i => Object.assign(i, { qtd: num(i.qtd) || 1, preco: num(i.preco), desc: Math.min(num(i.desc), num(i.preco)) }));
-      Object.assign(o, { clienteId: cli, modelo: d.modelo, data: d.data || hojeISO(), validade: parseInt(d.validade) || 7, descontoExtra: num(d.descontoExtra), condicoes: d.condicoes, obsLivre: d.obsLivre });
+      o.itens = o.itens.filter(i => String(i.nome).trim()).map(i => { recalcItem(i); return Object.assign(i, { qtd: num(i.qtd) || 1, preco: num(i.preco), desc: Math.min(num(i.desc), num(i.preco)) }); }); calcExtra(o);
+      Object.assign(o, { clienteId: cli, modelo: d.modelo, data: d.data || hojeISO(), validade: parseInt(d.validade) || 7, condicoes: d.condicoes, obsLivre: d.obsLivre });
       o.obs = S.observacoes.filter(ob => o.obsSel.includes(ob.id)).map(ob => ({ id: ob.id, titulo: ob.titulo, texto: preencherObs(ob.texto) }));
       if (!o.numero) o.numero = proxSeq('orcamentos');
       const s = upsert('orcamentos', o);
@@ -971,6 +1016,7 @@ async function desenharOrcamento(o) {
     txt(String(it.qtd).replace('.', ','), cQ, y + 18, 22, 400, '#1d2330', 'right');
     txt(money(it.preco), cU, y + 18, 22, 400, '#1d2330', 'right');
     txt(num(it.desc) ? '- ' + money(num(it.desc) * num(it.qtd)) : '—', cD, y + 18, 22, 400, num(it.desc) ? '#c92a2a' : '#9aa1a9', 'right');
+    if (num(it.desc) && it.descTipo === '%') txt(`(${String(it.descPct).replace('.', ',')}%)`, cD, y + 46, 17, 400, '#c92a2a', 'right');
     txt(money(num(it.qtd) * (num(it.preco) - num(it.desc))), cS, y + 18, 22, 700, '#1d2330', 'right');
     y += hh; x.fillStyle = '#e3e6ea'; x.fillRect(M, y - 1, W - 2 * M, 1);
   });
@@ -979,7 +1025,7 @@ async function desenharOrcamento(o) {
   const linhaTot = (rot, val, cor = '#1d2330') => { txt(rot, W - M - 430, y, 21, 400, '#6b7280'); txt(val, W - M - 16, y, 21, 600, cor, 'right'); y += 34; };
   linhaTot('Subtotal', money(t.bruto));
   if (t.descItens) linhaTot('Descontos dos produtos', '- ' + money(t.descItens), '#c92a2a');
-  if (t.extra) linhaTot('Desconto adicional', '- ' + money(t.extra), '#c92a2a');
+  if (t.extra) linhaTot('Desconto no total' + (o.descExtraTipo === '%' ? ` (${String(o.descExtraPct).replace('.', ',')}%)` : ''), '- ' + money(t.extra), '#c92a2a');
   y += 6; rr(W - M - 440, y, 440, 80, 14, VERM); txt('TOTAL', W - M - 412, y + 26, 24, 700, '#fff'); txt(money(t.total), W - M - 24, y + 18, 38, 800, '#fff', 'right'); y += 110;
   if (o.condicoes) { txt('CONDIÇÕES DE PAGAMENTO', M, y, 18, 700, VERM); y += 30; x.font = `400 21px ${F}`; quebrarTexto(x, o.condicoes, W - 2 * M).forEach(l => { txt(l, M, y, 21); y += 29; }); y += 18; }
   // observações
@@ -1019,7 +1065,7 @@ async function compartilharPdfOrc(o, texto) {
 }
 function resumoItensTxt(o) {
   const t = totOrc(o);
-  return (o.itens || []).map(i => `• ${i.nome} — ${String(i.qtd).replace('.', ',')} x ${money(i.preco)}${num(i.desc) ? ` (desconto de ${money(num(i.desc) * num(i.qtd))})` : ''}`).join('\n') + (t.extra ? `\n• Desconto adicional: - ${money(t.extra)}` : '') + `\n\nTotal: ${money(t.total)}` + (o.condicoes ? `\nPagamento: ${o.condicoes}` : '');
+  return (o.itens || []).map(i => `• ${i.nome} — ${String(i.qtd).replace('.', ',')} x ${money(i.preco)}${num(i.desc) ? ` (desconto de ${money(num(i.desc) * num(i.qtd))})` : ''}`).join('\n') + (t.extra ? `\n• Desconto no total${o.descExtraTipo === '%' ? ` (${String(o.descExtraPct).replace('.', ',')}%)` : ''}: - ${money(t.extra)}` : '') + `\n\nTotal: ${money(t.total)}` + (o.condicoes ? `\nPagamento: ${o.condicoes}` : '');
 }
 function textoEmailOrc(o) {
   const c = porId('clientes', o.clienteId); const em = emissor(o.modelo); const pedido = !!o.numeroPedido;
@@ -1111,7 +1157,7 @@ function detalheOrcamento(id) {
     <div class="row" style="margin:10px 0;gap:4px;font-size:12px">${linhaTempo.map(([n, d], i) => `<span class="chip ${d ? 'vd' : 'cz'}">${i + 1}. ${n}${d ? ' · ' + (typeof d === 'number' ? fmtData(isoDe(d)) : fmtData(d)) : ''}</span>`).join('')}</div>
     <dl class="kv"><dt>Cliente</dt><dd><b>${h(c?.nome || '—')}</b>${c?.email ? ' · ' + h(c.email) : ' · <span class="neg">sem e-mail</span>'}</dd><dt>Data</dt><dd>${fmtData(o.data)}${!o.numeroPedido ? ` · válido até ${fmtData(validadeOrc(o))}` : ''}</dd>${o.aprovacaoNota ? `<dt>Aprovação</dt><dd>${h(o.aprovacaoNota)}</dd>` : ''}${o.motivoRecusa ? `<dt>Recusa</dt><dd>${h(o.motivoRecusa)}</dd>` : ''}</dl>
     <table class="t" style="margin-top:10px"><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Subtotal</th></tr>${o.itens.map(i => `<tr><td>${h(i.nome)}${num(i.desc) ? ` <span class="chip vd">-${money(num(i.desc) * num(i.qtd))}</span>` : ''}</td><td class="n">${String(i.qtd).replace('.', ',')}</td><td class="n">${money(num(i.qtd) * (num(i.preco) - num(i.desc)))}</td></tr>`).join('')}</table>
-    ${t.extra ? `<p class="hint" style="text-align:right">Desconto adicional: - ${money(t.extra)}</p>` : ''}<div class="tot">Total ${money(t.total)}</div>
+    ${t.extra ? `<p class="hint" style="text-align:right">Desconto no total: - ${money(t.extra)}</p>` : ''}<div class="tot">Total ${money(t.total)}</div>
     ${(o.obs || []).length || o.obsLivre ? `<p class="hint" style="margin-top:10px">Observações: ${[...(o.obs || []).map(x => x.titulo), o.obsLivre ? 'texto livre' : ''].filter(Boolean).map(h).join(', ')}</p>` : ''}
     <div class="sep"></div><div class="grid g2">
       <button class="btn" data-a="pdf">📄 Baixar PDF</button><button class="btn wa" data-a="wa">💬 Enviar no WhatsApp</button>
@@ -1202,9 +1248,10 @@ function registrarOrcamentos() {
       const aba = p.aba || 'produtos';
       el.innerHTML = `<div class="tabs"><button data-ab="produtos" class="${aba === 'produtos' ? 'on' : ''}">📦 Produtos (${S.produtos.length})</button><button data-ab="obs" class="${aba === 'obs' ? 'on' : ''}">📝 Observações prontas (${S.observacoes.length})</button></div>` +
         (aba === 'produtos'
-          ? `<div class="list">${S.produtos.slice().sort((a, b) => (b.ativo !== false) - (a.ativo !== false) || a.nome.localeCompare(b.nome)).map(pr => `<div class="it" data-pr="${pr.id}" style="${pr.ativo === false ? 'opacity:.55' : ''}"><div class="av" style="background:${COR_NICHO[pr.nicho] || '#495057'}">${pr.nicho ? (SIGLA_V[pr.nicho] || '').toUpperCase() : '＋'}</div><div class="m"><b>${h(pr.nome)}</b><small>${pr.nicho ? 'sistema · gera licença' : 'serviço / avulso'}${(pr.obsIds || []).length ? ` · ${pr.obsIds.length} observação(ões)` : ''}${pr.ativo === false ? ' · inativo' : ''}</small></div><div style="text-align:right"><b>${money(pr.preco)}</b>${descVigente(pr) ? `<div><span class="chip vd">${h(textoDescVigente(pr))}</span></div>` : ''}</div></div>`).join('') || '<div class="empty">Nenhum produto.</div>'}</div>`
+          ? `<div class="row" style="margin-bottom:8px"><button class="btn sm" id="gTipos">🗂️ Tipos de sistema (${Object.keys(NICHOS_V).length})</button></div><div class="list">${S.produtos.slice().sort((a, b) => (b.ativo !== false) - (a.ativo !== false) || a.nome.localeCompare(b.nome)).map(pr => `<div class="it" data-pr="${pr.id}" style="${pr.ativo === false ? 'opacity:.55' : ''}"><div class="av" style="background:${COR_NICHO[pr.nicho] || '#495057'}">${pr.nicho ? (SIGLA_V[pr.nicho] || '??').toUpperCase() : '＋'}</div><div class="m"><b>${h(pr.nome)}</b><small>${pr.nicho ? 'sistema · gera licença' : 'serviço / avulso'}${(pr.obsIds || []).length ? ` · ${pr.obsIds.length} observação(ões)` : ''}${pr.ativo === false ? ' · inativo' : ''}</small></div><div style="text-align:right"><b>${money(pr.preco)}</b>${descVigente(pr) ? `<div><span class="chip vd">${h(textoDescVigente(pr))}</span></div>` : ''}</div></div>`).join('') || '<div class="empty">Nenhum produto.</div>'}</div>`
           : `<p class="hint" style="margin-bottom:8px">Textos prontos para o orçamento. Você escolhe quais entram; os vinculados a um produto entram sozinhos quando ele é colocado.</p><div class="list">${S.observacoes.map(ob => `<div class="it" data-ob="${ob.id}"><div class="m"><b>${h(ob.titulo)}${ob.sempre ? ' <span class="chip az">sempre</span>' : ''}</b><small style="white-space:normal">${h(preencherObs(ob.texto))}</small></div></div>`).join('') || '<div class="empty">Nenhuma observação.</div>'}</div>`);
       $$('[data-ab]', el).forEach(b => b.onclick = () => ir('produtos', { aba: b.dataset.ab }));
+      if ($('#gTipos', el)) $('#gTipos', el).onclick = gerenciarTipos;
       $$('[data-pr]', el).forEach(b => b.onclick = () => formProduto(porId('produtos', b.dataset.pr)));
       $$('[data-ob]', el).forEach(b => b.onclick = () => formObservacao(porId('observacoes', b.dataset.ob)));
       fab(aba === 'produtos' ? '+ Produto' : '+ Observação', () => aba === 'produtos' ? formProduto() : formObservacao());
@@ -1871,7 +1918,7 @@ function mesclar(novo) {
   for (const k in (novo.meta?.seq || {})) S.meta.seq[k] = Math.max(S.meta.seq[k] || 0, novo.meta.seq[k]);
   for (const k in (novo.config || {})) if (!S.config[k] && novo.config[k]) S.config[k] = novo.config[k];
 }
-function finalizarImport(msg) { garantirLogin(); sessionStorage.removeItem(STORE_KEY + '_ok'); aplicarLicenca(); salvar(); montarCabecalho(); toast(msg, 'ok'); ir('inicio'); }
+function finalizarImport(msg) { aplicarTiposExtras(); garantirLogin(); sessionStorage.removeItem(STORE_KEY + '_ok'); aplicarLicenca(); salvar(); montarCabecalho(); toast(msg, 'ok'); ir('inicio'); }
 function blocoBackup() {
   const ub = S.meta.ultimoBackup;
   return `<div class="card" id="bkp"><h3>💾 Backup e importação</h3>
@@ -2129,7 +2176,7 @@ function ligarLogin(el) {
 
 /* ---------- Partida ---------- */
 function iniciar() {
-  carregar();
+  carregar(); aplicarTiposExtras();
   document.body.insertAdjacentHTML('afterbegin', `<header class="top"></header><div class="drawer-bg"></div><div class="drawer"></div><main id="conteudo"></main><nav class="bottom"></nav><div id="toast"></div>`);
   $('.drawer-bg').onclick = fecharMenu;
   // ordena: Início primeiro, depois as telas do nicho, depois as comuns
