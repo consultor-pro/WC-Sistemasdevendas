@@ -1066,7 +1066,7 @@ async function desenharOrcamento(o) {
   y += 10; x.fillStyle = '#e3e6ea'; x.fillRect(M, y, W - 2 * M, 2); y += 20;
   if (em.rodape) { x.font = `400 18px ${F}`; quebrarTexto(x, em.rodape, W - 2 * M - 80).forEach(l => { txt(l, W / 2, y, 18, 400, '#6b7280', 'center'); y += 26; }); y += 4; }
   txt(`${em.nome} · ${em.doc}`, W / 2, y, 18, 600, '#4b5563', 'center'); y += 30;
-  txt('WC Desenvolvimento de Software · gerado em ' + fmtDataHora(agora()), W / 2, y, 15, 400, '#9aa1a9', 'center'); y += 50;
+  txt((o.modelo === 'PJ' ? 'WC Desenvolvimento de Software · ' : '') + 'Gerado em ' + fmtDataHora(agora()), W / 2, y, 15, 400, '#9aa1a9', 'center'); y += 50;
   const alt = Math.max(y, Math.round(W * 1.414));
   const out = document.createElement('canvas'); out.width = W; out.height = alt; const ox = out.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W, alt); ox.drawImage(cv, 0, 0);
   return out;
@@ -1090,7 +1090,7 @@ function textoEmailOrc(o) {
     (pedido ? `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo), conforme combinamos:\n\n` : `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo), válido até ${fmtData(validadeOrc(o))}:\n\n`) +
     resumoItensTxt(o) +
     (pedido ? `\n\n👉 Para confirmar o pedido, basta responder este e-mail com: DE ACORDO\n\nAssim que recebermos sua confirmação, enviamos o link de pagamento e começamos a implantação.` : `\n\nSe estiver de acordo, me avise que eu envio o pedido para confirmação.`) +
-    `\n\nQualquer dúvida, fico à disposição.\n\n${em.nome}\n${S.config.suporteTel ? 'WhatsApp: ' + fmtTel(S.config.suporteTel) + '\n' : ''}WC Desenvolvimento de Software`;
+    `\n\nQualquer dúvida, fico à disposição.\n\n${em.nome}\n${S.config.suporteTel ? 'WhatsApp: ' + fmtTel(S.config.suporteTel) : ''}${o.modelo === 'PJ' ? '\nWC Desenvolvimento de Software' : ''}`;
   return { para: c?.email || '', assunto, corpo };
 }
 function enviarEmailOrc(o) {
