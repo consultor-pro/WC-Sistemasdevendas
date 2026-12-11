@@ -179,6 +179,9 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
 .itens .ln{display:grid;grid-template-columns:1fr 64px 96px 34px;gap:6px;margin-bottom:6px;align-items:center}
 .itens .ln.tp{grid-template-columns:96px 1fr 60px 92px 34px}
 @media(max-width:520px){.itens .ln.tp{grid-template-columns:1fr 60px 92px 34px}.itens .ln.tp select{grid-column:1/-1}}
+.itens .ln.orc{grid-template-columns:1fr 60px 100px 96px 34px}
+@media(max-width:560px){.itens .ln.orc{grid-template-columns:1fr 1fr 1fr 34px}.itens .ln.orc>:first-child{grid-column:1/-1}}
+.itens .ln.hint span{font-size:11px}
 .itens .ln input,.itens .ln select{padding:8px;border:1px solid var(--bd);border-radius:8px;width:100%;min-width:0}
 .tot{font-size:18px;font-weight:700;text-align:right;margin-top:6px}
 .bar{height:8px;background:#eef1f4;border-radius:99px;overflow:hidden;margin-top:4px}
@@ -233,9 +236,9 @@ const NICHO_TXT = { oficina: 'oficinas mecânicas', assistencia: 'assistências 
 
 var APP = {
   id: 'wcvendas', titulo: 'WC Vendas', nomePadrao: 'WC Desenvolvimento de Software', corPadrao: '#c8102e', semLicenca: true,
-  colecoes: ['vendas', 'interacoes'], nomesColecoes: { vendas: 'Vendas', interacoes: 'Interações' },
-  navPrincipal: ['inicio', 'funil', 'vendas', 'clientes'],
-  ordemMenu: ['funil', 'vendas', 'licencas', 'mensalidades', 'modelos'],
+  colecoes: ['vendas', 'interacoes', 'orcamentos', 'produtos', 'observacoes'], nomesColecoes: { vendas: 'Vendas', interacoes: 'Interações', orcamentos: 'Orçamentos e pedidos', produtos: 'Produtos', observacoes: 'Observações prontas' },
+  navPrincipal: ['inicio', 'funil', 'orcamentos', 'vendas', 'clientes'],
+  ordemMenu: ['funil', 'orcamentos', 'vendas', 'produtos', 'licencas', 'mensalidades', 'modelos'],
   rotuloNome: 'Estabelecimento (nome fantasia) *', rotuloCpf: 'CNPJ ou CPF do cliente',
   categoriasEntrada: ['Venda de sistema', 'Suporte mensal', 'Personalização', 'Outros'],
   categoriasSaida: ['Taxas de cartão', 'Anúncios', 'Combustível', 'Contador', 'Impostos', 'Outros'],
@@ -260,7 +263,11 @@ var APP = {
     multa: '3 (três)', prazoDias: '2 (dois)', garantiaDias: '90 (noventa)', descontoPix: '50',
     precoOficina: '697', precoAssistencia: '597', precoBarbearia: '497', precoLanchonete: '597', precoSuporte: '39',
     licUrl: 'https://wc-desenvolvimento.github.io/licencas/status.json', prestadorPadrao: 'PF', logoContrato: 'PJ',
-    logo: typeof ASSETS !== 'undefined' ? ASSETS.logo : ''
+    logo: typeof ASSETS !== 'undefined' ? ASSETS.logo : '',
+    emailContato: '', orcValidade: '7', logoOrcamento: 'nunca', logoOrcImg: '',
+    condicoesPadrao: 'Pix à vista ou cartão de crédito em até 10x sem juros (link de pagamento).',
+    rodapePF: 'Serviço prestado por pessoa física (profissional autônomo). Recibo de pagamento emitido após a confirmação do pagamento.',
+    rodapePJ: 'Serviço prestado pela empresa. Nota fiscal de serviço emitida após a confirmação do pagamento.'
   },
   camposConfig: [
     { label: 'Seu WhatsApp de suporte (vai nos sistemas e contratos)', name: 'suporteTel', extra: 'inputmode="tel"' },
@@ -275,7 +282,8 @@ var APP = {
     return `<div class="sep"></div><div class="row">${chipStatus(c.etapa || 'Prospecção', COR_ET)}${c.proxData ? `<span class="chip ${c.proxData <= hojeISO() ? 'vm' : 'az'}">📅 ${fmtData(c.proxData)} · ${h(c.proxAcao || 'próxima ação')}</span>` : ''}</div>
       <p class="hint" style="margin:10px 0 4px">Mover etapa:</p><div class="row">${ETAPAS.filter(e => e !== (c.etapa || 'Prospecção')).map(e => `<button class="btn sm" data-et="${e}">${e}</button>`).join('')}</div>
       <p class="hint" style="margin:10px 0 4px">Mensagens prontas:</p><div class="row">${[['prospeccao', 'Primeiro contato'], ['video', 'Enviar vídeo'], ['retorno', 'Retorno'], ['reuniao', 'Confirmar reunião'], ['posvenda', 'Pós-venda']].map(([k, n]) => `<button class="btn sm wa" data-msg="${k}">💬 ${n}</button>`).join('')}</div>
-      <div class="row" style="margin-top:10px"><button class="btn sm" data-demo>🧪 Gerar demo com o nome dele</button><button class="btn sm p" data-nv>💼 Nova venda</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-demo>🧪 Gerar demo com o nome dele</button><button class="btn sm" data-no>🧾 Novo orçamento</button><button class="btn sm p" data-nv>💼 Nova venda</button></div>
+       ${(() => { const os = S.orcamentos.filter(o => o.clienteId === c.id).sort((a, b) => b.criado - a.criado); return os.length ? `<div class="sep"></div><h3>🧾 Orçamentos e pedidos (${os.length})</h3><div class="list">${os.map(itemOrc).join('')}</div>` : ''; })()}
       <div class="sep"></div><h3>💼 Vendas (${vs.length})</h3><div class="list">${vs.map(itemVenda).join('') || '<p class="mut">Nenhuma venda ainda.</p>'}</div>
       <h3>📝 Histórico</h3><div class="row"><input class="i grow" id="novaNota" placeholder="Anotar contato, objeção, combinado..."><button class="btn sm p" data-nota>Anotar</button></div>
       <div style="margin-top:8px">${its.map(i => `<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><small class="mut">${fmtDataHora(i.criado)}</small><div>${h(i.texto)}</div></div>`).join('') || '<p class="mut">Sem anotações.</p>'}</div>`;
@@ -285,6 +293,8 @@ var APP = {
     $$('[data-msg]', el).forEach(b => b.onclick = () => abrirWa(c.telefone, msgCliente(b.dataset.msg, c)));
     $$('[data-vd]', el).forEach(b => b.onclick = () => { fechar(); detalheVenda(b.dataset.vd); });
     $('[data-nv]', el).onclick = () => { fechar(); formVenda(null, c.id); };
+    $('[data-no]', el).onclick = () => { fechar(); formOrcamento(null, c.id); };
+    $$('[data-orc]', el).forEach(b => b.onclick = () => { fechar(); detalheOrcamento(b.dataset.orc); });
     $('[data-demo]', el).onclick = () => gerarDemoCliente(c);
     $('[data-nota]', el).onclick = () => { const t = $('#novaNota', el).value.trim(); if (!t) return; upsert('interacoes', { clienteId: c.id, texto: t }); fechar(); detalheCliente(c.id); };
   },
@@ -299,11 +309,12 @@ var APP = {
     el.innerHTML = `${typeof ASSETS !== 'undefined' ? `<img src="${ASSETS.capa}" alt="WC Desenvolvimento de Software" style="width:100%;display:block;border-radius:14px;margin-bottom:12px;box-shadow:0 6px 18px rgba(0,0,0,.25)">` : ''}<div class="grid g4" style="margin-bottom:12px"><div class="stat"><small>Vendas no mês</small><b>${vMes.length}</b></div><div class="stat"><small>Recebido no mês</small><b class="pos">${money(receb)}</b></div><div class="stat"><small>A receber</small><b class="${pend.length ? 'neg' : ''}">${money(pend.reduce((s, v) => s + valorVenda(v), 0))}</b></div><div class="stat"><small>Suporte mensal (recorrente)</small><b>${money(recorr)}</b></div></div>
       <div class="card"><h3>🎯 Funil</h3><div class="grid g4">${ETAPAS.slice(0, 7).map(e => `<div class="stat" data-fu style="cursor:pointer"><small>${e}</small><b>${cont(e)}</b></div>`).join('')}</div></div>
       <div class="card"><h3>📅 Ações para hoje (${follow.length})</h3><div class="list">${follow.map(c => `<div class="it" data-id="${c.id}"><div class="av">${h(iniciais(c.nome))}</div><div class="m"><b>${h(c.nome)}</b><small>${c.proxData < hoje ? '<b class="neg">atrasado</b> · ' : ''}${h(c.proxAcao || '')} · ${h(c.etapa || '')}</small></div></div>`).join('') || '<p class="mut">Nada pendente para hoje. Bora prospectar! 💪</p>'}</div></div>
-      <div class="row" style="margin-bottom:12px"><button class="btn p" id="nL">➕ Novo contato</button><button class="btn" id="nV">💼 Nova venda</button></div>`;
+      <div class="row" style="margin-bottom:12px"><button class="btn p" id="nL">➕ Novo contato</button><button class="btn" id="nO">🧾 Novo orçamento</button><button class="btn" id="nV">💼 Nova venda</button></div>`;
     $$('[data-id]', el).forEach(b => b.onclick = () => detalheCliente(b.dataset.id));
     $$('[data-fu]', el).forEach(b => b.onclick = () => ir('funil'));
     $('#nL').onclick = () => formCliente({ etapa: 'Prospecção', proxData: hojeISO(), proxAcao: 'Primeiro contato' }, () => render());
     $('#nV').onclick = () => formVenda();
+    $('#nO').onclick = () => formOrcamento();
   },
   relatorio: (el, ini, fim) => {
     const vs = S.vendas.filter(v => v.dataVenda >= ini && v.dataVenda <= fim);
@@ -563,7 +574,7 @@ function detalheVenda(id) {
     <dl class="kv" style="margin-top:10px"><dt>Sistema</dt><dd>${h(NICHOS_V[v.nicho])}</dd><dt>Valor</dt><dd><b>${money(valorVenda(v))}</b> · ${h(v.forma)}${v.forma === 'Cartão' ? ` em ${v.parcelas}x` : ''}</dd><dt>Vendido como</dt><dd>${v.prestador === 'PJ' ? 'Empresa (WC)' : 'Pessoa física'}${v.prestador !== 'PJ' ? ' · ' + h(v.docFiscal) : ''}</dd><dt>Licença</dt><dd><code>${h(v.codigo)}</code></dd>${v.link ? `<dt>Sistema</dt><dd><a href="${h(v.link)}" target="_blank">${h(v.link)}</a></dd>` : ''}${NICHOS_LOGIN.includes(v.nicho) ? `<dt>Login</dt><dd>${v.loginUsuario ? `usuário <b>${h(v.loginUsuario)}</b> · senha inicial <b>${h(v.loginSenha)}</b>` : '<span class="neg">não definido (edite a venda)</span>'}</dd>` : ''}${v.suporte ? `<dt>Suporte</dt><dd>${money(v.suporteValor)}/mês · dia ${h(v.suporteDia)}</dd>` : ''}${v.obs ? `<dt>Obs.</dt><dd>${h(v.obs)}</dd>` : ''}</dl>
     <div class="sep"></div><div class="grid g2">
       <button class="btn" data-a="contrato">📄 Contrato</button><button class="btn wa" data-a="proposta">💬 Proposta</button>
-      <button class="btn" data-a="gerar">⚙️ Gerar sistema do cliente</button><button class="btn wa" data-a="entrega">💬 Mensagem de entrega</button>
+      <button class="btn" data-a="gerar">⚙️ Gerar sistema do cliente</button><button class="btn wa" data-a="entrega">💬 Mensagem de entrega</button><button class="btn" data-a="entregaEmail">📧 Entrega por e-mail</button>
       ${v.pagamento !== 'Pago' ? '<button class="btn ok" data-a="pago">💵 Marcar como pago</button><button class="btn wa" data-a="cobrar">💬 Cobrar</button>' : ''}
       <button class="btn ${v.statusLic === 'bloqueado' ? 'ok' : 'err'}" data-a="lic">${v.statusLic === 'bloqueado' ? '🔓 Desbloquear licença' : '🔒 Bloquear licença'}</button><button class="btn" data-a="contratoOk">✍️ Contrato assinado</button>
       ${NICHOS_LOGIN.includes(v.nicho) ? '<button class="btn wa" data-a="reset">🔑 Link para redefinir senha</button>' : ''}
@@ -574,6 +585,7 @@ function detalheVenda(id) {
       if (a === 'contrato') { fechar(); abrirContrato(v); }
       if (a === 'proposta') { abrirWa(c?.telefone, msgCliente('proposta', c, v)); if (c && c.etapa !== 'Fechado') {} if (v.contrato === 'Rascunho') { v.contrato = 'Enviado'; upsert('vendas', v); } }
       if (a === 'entrega') abrirWa(c?.telefone, msgCliente('entrega', c, v));
+      if (a === 'entregaEmail') entregaPorEmail(v);
       if (a === 'cobrar') abrirWa(c?.telefone, msgCliente('cobranca', c, v));
       if (a === 'pago') { v.pagamento = 'Pago'; v.dataPagamento = v.dataPagamento || hojeISO(); upsert('vendas', v); registrarPagamento(v); toast('Pagamento lançado no caixa ✔', 'ok'); fechar(); render(); detalheVenda(v.id); }
       if (a === 'contratoOk') { v.contrato = 'Assinado'; upsert('vendas', v); fechar(); detalheVenda(v.id); }
@@ -650,6 +662,8 @@ async function gerarSistema({ nicho, nome, documento, telefone, cidade, endereco
   const pre = `<script>var LICENCA=${JSON.stringify(lic).replace(/</g, '\\u003c')};var LIC_PUB=${JSON.stringify(ch.pub)};var LIC_URL=${JSON.stringify(S.config.licUrl)};var SUPORTE_TEL=${JSON.stringify(soDigitos(S.config.suporteTel))};${login && login.u ? `var LOGIN_INI=${JSON.stringify({ u: login.u, h: await hashSenha(login.u, login.s) })};` : ''}<\/script>`;
   html = html.replace('<body>', '<body>\n' + pre).replace(/<title>[^<]*<\/title>/, `<title>${h(nome)} · ${h(tituloBase)}</title>`);
   const cor = COR_NICHO[nicho]; const enc = new TextEncoder();
+  // tela "Instalar o app" quando o link é aberto com ?instalar (botão do e-mail de entrega)
+  if (!html.includes('wc-instalar')) html = html.replace('</title>', '</title>\n' + INSTALAR_SNIP.replace('__NOME__', JSON.stringify(nome).slice(1, -1).replace(/</g, '\\u003c')).replace('__ICONE__', 'icon-192.png').replace('__COR__', cor));
   const manifest = { name: nome, short_name: nome.length <= 14 ? nome : nome.split(' ')[0], start_url: './', scope: './', display: 'standalone', background_color: '#f4f5f7', theme_color: cor, lang: 'pt-BR', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] };
   const sw = new TextDecoder().decode(b64bytes(SW_BASE)).replace('wc-cache-v1', 'wc-' + codigo);
   const ini = nome.split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
@@ -741,6 +755,7 @@ APP.registrar = () => {
         <div class="grid g3">${campo('Multa por compartilhar (vezes o valor)', 'multa', cf.multa)}${campo('Prazo de implantação (dias úteis)', 'prazoDias', cf.prazoDias)}${campo('Garantia (dias)', 'garantiaDias', cf.garantiaDias)}</div>
         <p class="hint">Preços</p><div class="grid g3">${campo('Oficina', 'precoOficina', cf.precoOficina)}${campo('Assistência', 'precoAssistencia', cf.precoAssistencia)}${campo('Barbearia', 'precoBarbearia', cf.precoBarbearia)}</div><div class="grid g3">${campo('Lanchonete', 'precoLanchonete', cf.precoLanchonete)}${campo('Suporte mensal', 'precoSuporte', cf.precoSuporte)}${campo('Desconto no Pix (R$)', 'descontoPix', cf.descontoPix)}</div>
         </form><button class="btn p" id="sd">Salvar</button></div>
+      ${cardConfigOrcamento(cf)}
       <div class="card"><h3>🔑 Chave de licenças</h3><p class="hint">Carregue o arquivo <code>chave-privada-NAO-COMPARTILHE.pem</code> do seu kit. Ela fica só neste aparelho e <b>não vai no backup</b>. Sem ela o CRM não gera sistemas.</p>
         <p>${localStorage.getItem(CHAVE_KEY) ? '<span class="chip vd">✓ chave carregada</span>' : '<span class="chip vm">chave não carregada</span>'}</p><div class="row"><button class="btn" id="ck">📂 Carregar chave (.pem)</button>${localStorage.getItem(CHAVE_KEY) ? '<button class="btn err sm" id="rk">Remover deste aparelho</button>' : ''}<input type="file" id="ckf" accept=".pem,.txt" hidden></div></div>
       <div class="card"><h3>📄 Modelos de contrato</h3><p class="hint">Campos automáticos: ${['PRESTADOR_NOME', 'PRESTADOR_DOC', 'CLIENTE_RAZAO', 'CLIENTE_FANTASIA', 'CLIENTE_DOC', 'RESPONSAVEL', 'RESPONSAVEL_CPF', 'SISTEMA', 'FUNCOES', 'VALOR', 'VALOR_EXTENSO', 'FORMA_PAGAMENTO', 'CODIGO_LICENCA', 'SUPORTE', 'CIDADE_DATA'].map(k => `<code>{{${k}}}</code>`).join(' ')} e outros.</p>
@@ -748,6 +763,7 @@ APP.registrar = () => {
       <div class="card"><h3>🧾 Funções de cada sistema (entram no contrato)</h3>${Object.keys(NICHOS_V).map(n => `<label class="f"><span>${NICHOS_V[n]}</span><textarea class="i" data-fn="${n}">${h(cf['funcoes_' + n] || FUNCOES_PADRAO[n])}</textarea></label>`).join('')}<button class="btn p" id="sf">Salvar funções</button></div>
       <div class="card"><h3>💬 Mensagens prontas</h3><p class="hint">Use {primeiroNome}, {empresa}, {sistema}, {valor}, {valorPix}, {link}, {nichoTexto}, {dor}.</p>${Object.entries({ prospeccao: 'Primeiro contato', video: 'Envio do vídeo', retorno: 'Retorno', reuniao: 'Confirmar reunião', proposta: 'Proposta', entrega: 'Entrega', posvenda: 'Pós-venda', cobranca: 'Cobrança' }).map(([k, n]) => `<label class="f"><span>${n}</span><textarea class="i" data-ms="${k}">${h(cf['msg_' + k] || MSG_PADRAO[k])}</textarea></label>`).join('')}<button class="btn p" id="sm">Salvar mensagens</button></div>`;
       $('#sd').onclick = () => { Object.assign(S.config, lerForm($('#fd'))); salvar(); toast('Dados salvos', 'ok'); };
+      ligarConfigOrcamento(el);
       $('#sf').onclick = () => { $$('[data-fn]', el).forEach(t => S.config['funcoes_' + t.dataset.fn] = t.value); salvar(); toast('Funções salvas', 'ok'); };
       $('#sm').onclick = () => { $$('[data-ms]', el).forEach(t => S.config['msg_' + t.dataset.ms] = t.value); salvar(); toast('Mensagens salvas', 'ok'); };
       $('#ck').onclick = () => $('#ckf').click();
@@ -757,6 +773,462 @@ APP.registrar = () => {
     }
   });
 };
+
+const INSTALAR_SNIP = "<script id=\"wc-instalar\">\n/* Tela \"Instalar app\" — aparece quando o link é aberto com ?instalar (botão do e-mail) */\n(function () {\n  var NOME = \"__NOME__\", ICONE = \"__ICONE__\", COR = \"__COR__\";\n  var q = new URLSearchParams(location.search);\n  if (!q.has('instalar')) return;\n  var instalado = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;\n  if (instalado) return;\n  var dp = null, caixa = null;\n  var ua = navigator.userAgent;\n  var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);\n  var android = /android/i.test(ua);\n  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; desenha(); });\n  window.addEventListener('appinstalled', function () { dp = null; desenha('ok'); });\n\n  function fechar() {\n    if (caixa) caixa.remove();\n    try { q.delete('instalar'); var s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) {}\n  }\n  function passos(lista) { return '<ol class=\"wci-ol\">' + lista.map(function (p) { return '<li>' + p + '<\/li>'; }).join('') + '<\/ol>'; }\n  function desenha(estado) {\n    if (!caixa) return;\n    var corpo;\n    if (estado === 'ok') {\n      corpo = '<p class=\"wci-p\"><b>Pronto, app instalado!<\/b><br>Procure o ícone do ' + NOME + ' na tela inicial do celular ou na área de trabalho do computador.<\/p>' +\n              '<button class=\"wci-bt\" data-f>Continuar<\/button>';\n    } else if (dp) {\n      corpo = '<p class=\"wci-p\">Instale o app para abrir com um toque, direto da tela inicial, como qualquer aplicativo.<\/p>' +\n              '<button class=\"wci-bt\" data-i>📲 Instalar agora<\/button>';\n    } else if (ios) {\n      corpo = '<p class=\"wci-p\">No iPhone a instalação é feita pelo Safari, em 3 toques:<\/p>' +\n              passos(['Toque no botão <b>Compartilhar<\/b> <span class=\"wci-ic\">⬆︎<\/span> na barra do Safari', 'Role e toque em <b>Adicionar à Tela de Início<\/b>', 'Toque em <b>Adicionar<\/b>']) +\n              '<p class=\"wci-obs\">Abriu dentro do Gmail ou de outro app? Primeiro abra o link no <b>Safari<\/b>.<\/p>';\n    } else if (android) {\n      corpo = '<p class=\"wci-p\">Para instalar no celular:<\/p>' +\n              passos(['Toque no menu <b>⋮<\/b> do Chrome (canto de cima)', 'Toque em <b>Instalar app<\/b> ou <b>Adicionar à tela inicial<\/b>', 'Confirme em <b>Instalar<\/b>']) +\n              '<p class=\"wci-obs\">Abriu dentro do Gmail? Toque em <b>⋮<\/b> e depois em <b>Abrir no Chrome<\/b>.<\/p>';\n    } else {\n      corpo = '<p class=\"wci-p\">Para instalar no computador (Chrome ou Edge):<\/p>' +\n              passos(['Clique no ícone de <b>instalar<\/b> <span class=\"wci-ic\">⊕<\/span> no fim da barra de endereço', 'ou abra o menu <b>⋮<\/b> e clique em <b>Instalar ' + NOME + '<\/b>']);\n    }\n    caixa.querySelector('.wci-corpo').innerHTML = corpo;\n    var bi = caixa.querySelector('[data-i]');\n    if (bi) bi.onclick = function () { dp.prompt(); dp.userChoice.then(function (r) { if (r.outcome === 'accepted') desenha('ok'); }); };\n    var bf = caixa.querySelector('[data-f]');\n    if (bf) bf.onclick = fechar;\n  }\n  function monta() {\n    var st = document.createElement('style');\n    st.textContent = '#wci{position:fixed;inset:0;z-index:2147483647;background:rgba(8,8,10,.86);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif}' +\n      '#wci .wci-box{background:#fff;color:#1d1d1f;border-radius:22px;max-width:400px;width:100%;padding:26px 22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.4);border-top:6px solid #e10600}' +\n      '#wci img{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 16px rgba(0,0,0,.2)}' +\n      '#wci h2{margin:14px 0 6px;font-size:21px;line-height:1.25}' +\n      '#wci .wci-p{margin:0 0 14px;font-size:15px;line-height:1.45;color:#444}' +\n      '#wci .wci-ol{text-align:left;margin:0 0 12px;padding-left:22px;font-size:15px;line-height:1.5;color:#222}#wci .wci-ol li{margin-bottom:6px}' +\n      '#wci .wci-obs{font-size:13px;color:#777;margin:0 0 12px}#wci .wci-ic{display:inline-block;border:1px solid #ccc;border-radius:6px;padding:0 5px}' +\n      '#wci .wci-bt{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:700;color:#fff;background:' + COR + ';cursor:pointer;margin-bottom:8px}' +\n      '#wci .wci-nao{background:none;border:0;color:#777;font-size:14px;padding:8px;cursor:pointer;text-decoration:underline}' +\n      '#wci .wci-wc{margin-top:10px;font-size:11px;color:#999;letter-spacing:.3px}';\n    document.head.appendChild(st);\n    caixa = document.createElement('div');\n    caixa.id = 'wci';\n    caixa.innerHTML = '<div class=\"wci-box\"><img src=\"' + ICONE + '\" alt=\"\"><h2>Instalar o ' + NOME + '<\/h2><div class=\"wci-corpo\"><\/div>' +\n      '<button class=\"wci-nao\" data-f2>Agora não, usar no navegador<\/button><div class=\"wci-wc\">WC · Desenvolvimento de Software<\/div><\/div>';\n    document.body.appendChild(caixa);\n    caixa.querySelector('[data-f2]').onclick = fechar;\n    desenha();\n  }\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', monta); else monta();\n})();\n<\/script>\n";
+
+/* ===================== ORÇAMENTOS, PEDIDOS E PRODUTOS ===================== */
+const ST_ORC = ['Orçamento', 'Pedido enviado', 'Aprovado', 'Finalizado', 'Recusado'];
+const COR_ORC = { 'Orçamento': 'cz', 'Pedido enviado': 'az', 'Aprovado': 'rx', 'Finalizado': 'vd', 'Recusado': 'vm' };
+const OBS_PADRAO = [
+  ['Pagamento', 'Pagamento via Pix à vista ou no cartão de crédito em até 10x sem juros, por link de pagamento.', false],
+  ['Garantia', 'Garantia de {GARANTIA_DIAS} dias para correção de falhas, contados a partir da entrega do sistema.', true],
+  ['Implantação', 'A implantação é feita em até {PRAZO_DIAS} dias úteis após a confirmação do pagamento, com treinamento online incluso.', false],
+  ['Sem mensalidade', 'Pagamento único: o sistema não tem mensalidade obrigatória. O plano de suporte mensal é opcional.', false],
+  ['Personalizações', 'Alterações e personalizações pedidas depois da entrega são cobradas à parte, no valor de R$ 50,00 por personalização.', false],
+  ['Dados e backup', 'Os dados ficam no aparelho do cliente, com backup e importação. Fazer backups regulares é responsabilidade do cliente.', false],
+  ['Licença de uso', 'O sistema é licenciado para uso exclusivo do cliente e não pode ser copiado, revendido ou repassado a terceiros.', false]
+];
+const pad4 = n => String(n || 0).padStart(4, '0');
+
+function garantirCatalogo() {
+  if (S.meta.catalogoOrc) return;
+  S.meta.catalogoOrc = 1;
+  if (!S.observacoes.length) OBS_PADRAO.forEach(([titulo, texto, sempre]) => S.observacoes.push({ id: uid(), criado: agora(), atualizado: agora(), titulo, texto, sempre }));
+  if (!S.produtos.length) {
+    const idObs = t => (S.observacoes.find(o => o.titulo === t) || {}).id;
+    const obsSis = ['Implantação', 'Sem mensalidade', 'Personalizações', 'Dados e backup', 'Licença de uso'].map(idObs).filter(Boolean);
+    Object.entries(NICHOS_V).forEach(([n, nome]) => S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome, nicho: n, descricao: S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '', preco: precoNicho(n), descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: obsSis }));
+    S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome: 'Personalização', nicho: '', descricao: 'Alteração ou função nova no sistema, sob medida.', preco: 50, descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: [] });
+  }
+  salvar();
+}
+function descVigente(p) {
+  const v = num(p?.descValor); if (!v) return 0;
+  if (p.descAte && p.descAte < hojeISO()) return 0;
+  return p.descTipo === '%' ? Math.round(num(p.preco) * v) / 100 : v;
+}
+function textoDescVigente(p) { const d = descVigente(p); if (!d) return ''; return (p.descTipo === '%' ? `-${String(p.descValor).replace('.', ',')}%` : `-${money(d)}`) + (p.descAte ? ` até ${fmtData(p.descAte)}` : ''); }
+function totOrc(o) {
+  const bruto = (o.itens || []).reduce((s, i) => s + num(i.qtd) * num(i.preco), 0);
+  const descItens = (o.itens || []).reduce((s, i) => s + num(i.qtd) * num(i.desc), 0);
+  const extra = num(o.descontoExtra);
+  return { bruto, descItens, extra, total: Math.max(0, bruto - descItens - extra) };
+}
+function numDoc(o) { return o.numeroPedido ? 'Pedido nº ' + pad4(o.numeroPedido) : 'Orçamento nº ' + pad4(o.numero); }
+function validadeOrc(o) { return somaDias(o.data || hojeISO(), parseInt(o.validade) || parseInt(S.config.orcValidade) || 7); }
+function emissor(modelo) {
+  const c = S.config;
+  return modelo === 'PJ'
+    ? { nome: c.pjRazao || '[RAZÃO SOCIAL]', doc: c.pjCnpj ? 'CNPJ ' + c.pjCnpj : '[CNPJ]', end: c.pjEnd || '', rodape: c.rodapePJ || '' }
+    : { nome: c.pfNome || '[SEU NOME]', doc: c.pfCpf ? 'CPF ' + c.pfCpf : '[SEU CPF]', end: c.pfEnd || '', rodape: c.rodapePF || '' };
+}
+function logoOrc(modelo) {
+  const op = S.config.logoOrcamento || 'nunca';
+  if (op === 'nunca' || (op === 'PJ' && modelo !== 'PJ')) return '';
+  return S.config.logoOrcImg || (typeof ASSETS !== 'undefined' ? (ASSETS.logoContrato || ASSETS.logo) : '');
+}
+function preencherObs(t) { return String(t || '').replace(/\{PRAZO_DIAS\}/g, S.config.prazoDias || '').replace(/\{GARANTIA_DIAS\}/g, S.config.garantiaDias || ''); }
+function itemOrc(o) {
+  const c = porId('clientes', o.clienteId);
+  return `<div class="it" data-orc="${o.id}"><div class="av" style="background:${o.numeroPedido ? '#1864ab' : '#495057'}">${o.numeroPedido ? 'PD' : 'OR'}</div><div class="m"><b>${h(c?.nome || '—')}</b><small>${numDoc(o)} · ${fmtData(o.data)} · ${o.modelo === 'PJ' ? 'empresa' : 'pessoa física'}</small></div><div style="text-align:right">${chipStatus(o.status, COR_ORC)}<div><b>${money(totOrc(o).total)}</b></div></div></div>`;
+}
+
+/* ---------- produtos ---------- */
+function formProduto(p) {
+  const novo = !p; p = p ? Object.assign({}, p) : { ativo: true, descTipo: 'R$', obsIds: [] };
+  modal(novo ? '📦 Novo produto' : 'Editar produto', `<form id="fpr">
+    ${campo('Nome do produto *', 'nome', p.nome || '')}
+    ${campo('Descrição (vai no orçamento)', 'descricao', p.descricao || '', 'textarea')}
+    <div class="grid g2">${campo('Preço (R$)', 'preco', p.preco ? dec(p.preco) : '', 'text', 'inputmode="decimal"')}${selectCampo('É um sistema? (gera licença ao vender)', 'nicho', [['', 'Não (serviço/avulso)'], ...Object.entries(NICHOS_V)], p.nicho || '')}</div>
+    <p class="hint" style="margin:4px 0 6px"><b>Desconto vigente</b> (entra sozinho no orçamento enquanto valer)</p>
+    <div class="grid g3">${selectCampo('Tipo', 'descTipo', [['R$', 'Valor (R$)'], ['%', 'Porcentagem (%)']], p.descTipo || 'R$')}${campo('Desconto', 'descValor', p.descValor ? String(p.descValor).replace('.', ',') : '', 'text', 'inputmode="decimal" data-m="decimal"')}${campo('Válido até (opcional)', 'descAte', p.descAte || '', 'date')}</div>
+    <p class="hint" style="margin:4px 0 6px"><b>Observações que entram junto</b> quando este produto for colocado no orçamento</p>
+    <div class="checks">${S.observacoes.map(ob => `<label><input type="checkbox" name="obsIds" data-multi="1" value="${ob.id}"${(p.obsIds || []).includes(ob.id) ? ' checked' : ''}> ${h(ob.titulo)}</label>`).join('') || '<span class="hint">Cadastre observações na aba Observações.</span>'}</div>
+    <label class="row" style="margin:12px 0 0"><input type="checkbox" name="ativo"${p.ativo !== false ? ' checked' : ''}> Produto ativo (aparece para montar orçamentos)</label></form>`, {
+    largo: true,
+    botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir este produto? Orçamentos já feitos não mudam.', () => { remover('produtos', p.id); render(); }) }]), { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
+      const d = lerForm($('#fpr')); if (!d.nome) { toast('Informe o nome', 'erro'); return false; }
+      d.preco = num(d.preco); d.descValor = num(String(d.descValor || '').replace(',', '.')); d.obsIds = d.obsIds || [];
+      upsert('produtos', Object.assign(p, d)); toast('Produto salvo', 'ok'); render();
+    } }]
+  });
+}
+function formObservacao(ob) {
+  const novo = !ob; ob = ob ? Object.assign({}, ob) : { sempre: false };
+  modal(novo ? '📝 Nova observação pronta' : 'Editar observação', `<form id="fob">${campo('Título (só para você achar)', 'titulo', ob.titulo || '')}${campo('Texto que vai no orçamento', 'texto', ob.texto || '', 'textarea', 'style="min-height:120px"')}
+    <p class="hint">Pode usar {PRAZO_DIAS} e {GARANTIA_DIAS} (vêm de Modelos → Seus dados).</p>
+    <label class="row" style="margin-top:10px"><input type="checkbox" name="sempre"${ob.sempre ? ' checked' : ''}> Marcar sozinha em todo orçamento</label></form>`, {
+    botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir esta observação?', () => { remover('observacoes', ob.id); S.produtos.forEach(p => { if ((p.obsIds || []).includes(ob.id)) { p.obsIds = p.obsIds.filter(x => x !== ob.id); } }); salvar(); render(); }) }]), { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
+      const d = lerForm($('#fob')); if (!d.titulo || !d.texto) { toast('Preencha título e texto', 'erro'); return false; }
+      upsert('observacoes', Object.assign(ob, d)); toast('Observação salva', 'ok'); render();
+    } }]
+  });
+}
+
+/* ---------- montar orçamento ---------- */
+function formOrcamento(o0, clienteId) {
+  garantirCatalogo();
+  const novo = !o0;
+  const o = o0 ? JSON.parse(JSON.stringify(o0)) : { clienteId, modelo: S.config.prestadorPadrao || 'PF', data: hojeISO(), validade: parseInt(S.config.orcValidade) || 7, itens: [], descontoExtra: 0, condicoes: S.config.condicoesPadrao || '', obsSel: S.observacoes.filter(x => x.sempre).map(x => x.id), obsLivre: '', status: 'Orçamento' };
+  if (!o.obsSel) o.obsSel = (o.obs || []).map(x => x.id);
+  let cli = o.clienteId;
+  const prods = S.produtos.filter(p => p.ativo !== false);
+  modal(novo ? '🧾 Novo orçamento' : 'Editar ' + numDoc(o), `<form id="fo">${campoCliente(cli)}
+    <div class="grid g3">${selectCampo('Modelo', 'modelo', [['PF', 'Pessoa física (meu CPF)'], ['PJ', 'Empresa (WC Consultoria)']], o.modelo)}${campo('Data', 'data', o.data, 'date')}${campo('Validade (dias)', 'validade', o.validade, 'text', 'inputmode="numeric"')}</div>
+    <p class="hint" style="margin:6px 0">Toque nos produtos para colocar no orçamento:</p>
+    <div class="row" id="oProds" style="margin-bottom:10px">${prods.map(p => `<button type="button" class="btn sm" data-pr="${p.id}">➕ ${h(p.nome)} · ${money(p.preco)}${descVigente(p) ? ` <span class="chip vd">${h(textoDescVigente(p))}</span>` : ''}</button>`).join('') || '<span class="hint">Nenhum produto ativo. Cadastre em Produtos.</span>'}</div>
+    <div class="itens" id="oItens"></div>
+    <div class="grid g2">${campo('Desconto adicional (R$)', 'descontoExtra', o.descontoExtra ? dec(o.descontoExtra) : '', 'text', 'inputmode="decimal"')}${campo('Condições de pagamento', 'condicoes', o.condicoes)}</div>
+    <div id="oTot" class="card" style="background:#fafbfc"></div>
+    <p class="hint" style="margin:6px 0"><b>Observações</b> (as dos produtos já vêm marcadas; marque ou desmarque à vontade)</p>
+    <div id="oObs"></div>
+    ${campo('Observação livre (opcional)', 'obsLivre', o.obsLivre || '', 'textarea')}</form>`, {
+    largo: true,
+    onMount: el => {
+      const desItens = () => {
+        $('#oItens', el).innerHTML = o.itens.length ? `<div class="ln orc hint"><span>Produto</span><span>Qtd</span><span>Valor un.</span><span>Desc. un.</span><span></span></div>` + o.itens.map((i, k) => `<div class="ln orc"><input data-k="${k}" data-f="nome" value="${h(i.nome)}"><input data-m="decimal" data-k="${k}" data-f="qtd" value="${String(i.qtd).replace('.', ',')}" inputmode="decimal"><input data-m="dinheiro" data-k="${k}" data-f="preco" value="${dec(i.preco)}" inputmode="decimal"><input data-m="dinheiro" data-k="${k}" data-f="desc" value="${i.desc ? dec(i.desc) : ''}" placeholder="0,00" inputmode="decimal"><button type="button" class="btn sm err" data-rm="${k}">✕</button></div>`).join('') : '<p class="mut" style="margin:4px 0 10px">Nenhum produto no orçamento ainda.</p>';
+        $$('[data-f]', $('#oItens', el)).forEach(inp => inp.oninput = () => { const i = o.itens[inp.dataset.k]; i[inp.dataset.f] = inp.dataset.f === 'nome' ? inp.value : num(inp.value); desTot(); });
+        $$('[data-rm]', el).forEach(b => b.onclick = () => { o.itens.splice(+b.dataset.rm, 1); desItens(); desTot(); });
+      };
+      const desTot = () => {
+        o.descontoExtra = num($('[name=descontoExtra]', el).value); const t = totOrc(o);
+        $('#oTot', el).innerHTML = `<div class="row sp"><span>Subtotal</span><b>${money(t.bruto)}</b></div>${t.descItens ? `<div class="row sp"><span>Descontos dos produtos</span><b class="neg">- ${money(t.descItens)}</b></div>` : ''}${t.extra ? `<div class="row sp"><span>Desconto adicional</span><b class="neg">- ${money(t.extra)}</b></div>` : ''}<div class="tot">Total ${money(t.total)}</div>`;
+      };
+      const desObs = () => {
+        $('#oObs', el).innerHTML = S.observacoes.map(ob => `<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer"><input type="checkbox" data-ob="${ob.id}"${o.obsSel.includes(ob.id) ? ' checked' : ''} style="margin-top:3px"><span><b style="font-size:14px">${h(ob.titulo)}</b><br><small class="mut">${h(preencherObs(ob.texto))}</small></span></label>`).join('') || '<p class="hint">Nenhuma observação pronta cadastrada.</p>';
+        $$('[data-ob]', el).forEach(cb => cb.onchange = () => { o.obsSel = o.obsSel.filter(x => x !== cb.dataset.ob); if (cb.checked) o.obsSel.push(cb.dataset.ob); });
+      };
+      $$('[data-pr]', el).forEach(b => b.onclick = () => {
+        const p = porId('produtos', b.dataset.pr); if (!p) return;
+        const ja = o.itens.find(i => i.produtoId === p.id);
+        if (ja) ja.qtd = num(ja.qtd) + 1; else o.itens.push({ produtoId: p.id, nome: p.nome, descricao: p.descricao || '', nicho: p.nicho || '', qtd: 1, preco: num(p.preco), desc: descVigente(p) });
+        (p.obsIds || []).forEach(id => { if (!o.obsSel.includes(id)) o.obsSel.push(id); });
+        desItens(); desTot(); desObs(); toast(p.nome + ' adicionado', 'ok');
+      });
+      $('[name=descontoExtra]', el).oninput = desTot;
+      $('#cliBtn', el).onclick = () => escolherCliente(c => { cli = c.id; $('#cliNome', el).innerHTML = `<b>${h(c.nome)}</b> <small class="mut">${h(fmtTel(c.telefone))}</small>`; if (c.cpf && soDigitos(c.cpf).length === 14 && novo) { } });
+      desItens(); desTot(); desObs();
+    },
+    botoes: [{ texto: 'Cancelar' }, { texto: '💾 Salvar orçamento', classe: 'p', acao: () => {
+      const d = lerForm($('#fo'));
+      if (!cli) { toast('Escolha o cliente', 'erro'); return false; }
+      if (!o.itens.length) { toast('Coloque pelo menos um produto', 'erro'); return false; }
+      o.itens = o.itens.filter(i => String(i.nome).trim()).map(i => Object.assign(i, { qtd: num(i.qtd) || 1, preco: num(i.preco), desc: Math.min(num(i.desc), num(i.preco)) }));
+      Object.assign(o, { clienteId: cli, modelo: d.modelo, data: d.data || hojeISO(), validade: parseInt(d.validade) || 7, descontoExtra: num(d.descontoExtra), condicoes: d.condicoes, obsLivre: d.obsLivre });
+      o.obs = S.observacoes.filter(ob => o.obsSel.includes(ob.id)).map(ob => ({ id: ob.id, titulo: ob.titulo, texto: preencherObs(ob.texto) }));
+      if (!o.numero) o.numero = proxSeq('orcamentos');
+      const s = upsert('orcamentos', o);
+      const c = porId('clientes', cli); if (c && ['Prospecção', 'Vídeo enviado', 'Reunião marcada', undefined, ''].includes(c.etapa)) mudarEtapa(c, 'Proposta enviada');
+      toast(numDoc(s) + ' salvo', 'ok'); render(); detalheOrcamento(s.id);
+    } }]
+  });
+}
+
+/* ---------- PDF do orçamento / pedido (modelos PF e PJ) ---------- */
+async function desenharOrcamento(o) {
+  const W = 1240, M = 70, F = '"Segoe UI",Roboto,Arial,sans-serif', VERM = '#e10600', ESC = '#111114';
+  const c = porId('clientes', o.clienteId) || {}; const em = emissor(o.modelo); const t = totOrc(o); const pedido = !!o.numeroPedido;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 9000; const x = cv.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height); x.textBaseline = 'top';
+  const rr = (X, Y, w, hh, r, fill, borda) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + hh, r); x.arcTo(X + w, Y + hh, X, Y + hh, r); x.arcTo(X, Y + hh, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); if (fill) { x.fillStyle = fill; x.fill(); } if (borda) { x.strokeStyle = borda; x.lineWidth = 2; x.stroke(); } };
+  const txt = (s, X, Y, tam, peso = 400, cor = '#1d2330', al = 'left') => { x.font = `${peso} ${tam}px ${F}`; x.fillStyle = cor; x.textAlign = al; x.fillText(String(s ?? ''), X, Y); };
+  const corta = (s, larg, tam, peso = 400) => { x.font = `${peso} ${tam}px ${F}`; s = String(s ?? ''); if (x.measureText(s).width <= larg) return s; while (s.length > 3 && x.measureText(s + '…').width > larg) s = s.slice(0, -1); return s + '…'; };
+  // cabeçalho
+  x.fillStyle = ESC; x.fillRect(0, 0, W, 200); x.fillStyle = VERM; x.fillRect(0, 200, W, 8);
+  const logo = await carregarImg(logoOrc(o.modelo)); let tx = M;
+  if (logo) { rr(M, 36, 128, 128, 20, '#fff'); const k = Math.min(112 / logo.width, 112 / logo.height); x.drawImage(logo, M + 64 - logo.width * k / 2, 100 - logo.height * k / 2, logo.width * k, logo.height * k); tx = M + 152; }
+  let tN = 34; x.font = `700 ${tN}px ${F}`; while (tN > 22 && x.measureText(em.nome).width > 640 - (tx - M)) { tN--; x.font = `700 ${tN}px ${F}`; }
+  txt(corta(em.nome, 640 - (tx - M), tN, 700), tx, 44 + (34 - tN) / 2, tN, 700, '#fff');
+  txt(em.doc, tx, 92, 21, 500, 'rgba(255,255,255,.9)');
+  txt(corta([fmtTel(S.config.suporteTel), S.config.emailContato].filter(Boolean).join('  ·  '), 640 - (tx - M), 20), tx, 124, 20, 400, 'rgba(255,255,255,.8)');
+  if (em.end) txt(corta(em.end, 640 - (tx - M), 18), tx, 154, 18, 400, 'rgba(255,255,255,.65)');
+  txt(pedido ? 'PEDIDO' : 'ORÇAMENTO', W - M, 40, 40, 800, '#fff', 'right');
+  txt('nº ' + pad4(pedido ? o.numeroPedido : o.numero), W - M, 92, 26, 700, VERM === '#e10600' ? '#ff5a52' : VERM, 'right');
+  txt('Emitido em ' + fmtData(pedido ? isoDe(o.pedidoEm || agora()) : o.data), W - M, 130, 20, 500, 'rgba(255,255,255,.85)', 'right');
+  if (!pedido) txt('Válido até ' + fmtData(validadeOrc(o)), W - M, 158, 20, 500, 'rgba(255,255,255,.85)', 'right');
+  else if (o.numero) txt('Ref. orçamento nº ' + pad4(o.numero), W - M, 158, 18, 400, 'rgba(255,255,255,.7)', 'right');
+  let y = 248;
+  // dados do cliente
+  txt('DADOS DO CLIENTE', M, y, 18, 700, VERM); y += 32;
+  const pj = soDigitos(c.cpf).length === 14 || !!c.razao;
+  const pares = [[pj ? 'Razão social' : 'Nome', c.razao || c.nome], [pj ? 'CNPJ' : 'CPF/CNPJ', c.cpf], ['Nome fantasia', c.razao ? c.nome : ''], ['Responsável', [c.responsavel, c.cpfResp ? 'CPF ' + c.cpfResp : ''].filter(Boolean).join(' · ')], ['WhatsApp', fmtTel(c.telefone)], ['E-mail', c.email], ['Endereço', [c.endereco, c.cidade].filter(Boolean).join(' · ')]].filter(p => p[1]);
+  const lin = Math.ceil(pares.length / 2); const hBox = Math.max(1, lin) * 72 + 26;
+  rr(M, y, W - 2 * M, hBox, 16, '#f5f6f8');
+  pares.forEach((p, i) => { const col = i % 2, l = Math.floor(i / 2); const X = M + 28 + col * ((W - 2 * M) / 2); const Y = y + 20 + l * 72; txt(p[0].toUpperCase(), X, Y, 16, 600, '#6b7280'); txt(corta(p[1], (W - 2 * M) / 2 - 50, 23, 700), X, Y + 24, 23, 700); });
+  y += hBox + 36;
+  // itens
+  txt(pedido ? 'ITENS DO PEDIDO' : 'PRODUTOS E SERVIÇOS', M, y, 18, 700, VERM); y += 32;
+  const cQ = W - M - 470, cU = W - M - 330, cD = W - M - 180, cS = W - M - 16;
+  rr(M, y, W - 2 * M, 50, 10, ESC);
+  txt('DESCRIÇÃO', M + 18, y + 15, 17, 700, '#fff'); txt('QTD', cQ, y + 15, 17, 700, '#fff', 'right'); txt('VALOR UN.', cU, y + 15, 17, 700, '#fff', 'right'); txt('DESCONTO', cD, y + 15, 17, 700, '#fff', 'right'); txt('SUBTOTAL', cS, y + 15, 17, 700, '#fff', 'right');
+  y += 58;
+  (o.itens || []).forEach((it, k) => {
+    x.font = `400 19px ${F}`; const ls = it.descricao ? quebrarTexto(x, it.descricao, cQ - M - 120).slice(0, 6) : [];
+    const hh = 28 + 30 + ls.length * 25 + 14;
+    if (k % 2) { x.fillStyle = '#f8f9fa'; x.fillRect(M, y, W - 2 * M, hh); }
+    txt(corta(it.nome, cQ - M - 110, 23, 700), M + 18, y + 16, 23, 700);
+    ls.forEach((l, i) => txt(l, M + 18, y + 50 + i * 25, 19, 400, '#555b66'));
+    txt(String(it.qtd).replace('.', ','), cQ, y + 18, 22, 400, '#1d2330', 'right');
+    txt(money(it.preco), cU, y + 18, 22, 400, '#1d2330', 'right');
+    txt(num(it.desc) ? '- ' + money(num(it.desc) * num(it.qtd)) : '—', cD, y + 18, 22, 400, num(it.desc) ? '#c92a2a' : '#9aa1a9', 'right');
+    txt(money(num(it.qtd) * (num(it.preco) - num(it.desc))), cS, y + 18, 22, 700, '#1d2330', 'right');
+    y += hh; x.fillStyle = '#e3e6ea'; x.fillRect(M, y - 1, W - 2 * M, 1);
+  });
+  y += 22;
+  // totais
+  const linhaTot = (rot, val, cor = '#1d2330') => { txt(rot, W - M - 430, y, 21, 400, '#6b7280'); txt(val, W - M - 16, y, 21, 600, cor, 'right'); y += 34; };
+  linhaTot('Subtotal', money(t.bruto));
+  if (t.descItens) linhaTot('Descontos dos produtos', '- ' + money(t.descItens), '#c92a2a');
+  if (t.extra) linhaTot('Desconto adicional', '- ' + money(t.extra), '#c92a2a');
+  y += 6; rr(W - M - 440, y, 440, 80, 14, VERM); txt('TOTAL', W - M - 412, y + 26, 24, 700, '#fff'); txt(money(t.total), W - M - 24, y + 18, 38, 800, '#fff', 'right'); y += 110;
+  if (o.condicoes) { txt('CONDIÇÕES DE PAGAMENTO', M, y, 18, 700, VERM); y += 30; x.font = `400 21px ${F}`; quebrarTexto(x, o.condicoes, W - 2 * M).forEach(l => { txt(l, M, y, 21); y += 29; }); y += 18; }
+  // observações
+  const obs = [...(o.obs || []).map(ob => ob.texto), ...(o.obsLivre ? [o.obsLivre] : [])];
+  if (obs.length) {
+    txt('OBSERVAÇÕES', M, y, 18, 700, VERM); y += 32;
+    obs.forEach((ob, i) => { x.font = `400 20px ${F}`; const ls = quebrarTexto(x, ob, W - 2 * M - 46); txt((i + 1) + '.', M, y, 20, 700, '#6b7280'); ls.forEach((l, j) => txt(l, M + 40, y + j * 28, 20, 400, '#2b2f36')); y += ls.length * 28 + 10; });
+    y += 14;
+  }
+  // confirmação do pedido
+  if (pedido) {
+    y += 6;
+    if (['Aprovado', 'Finalizado'].includes(o.status)) {
+      const msg = `✔ Pedido aprovado pelo cliente em ${fmtData(o.aprovadoEm)}${o.aprovacaoNota ? ' — ' + o.aprovacaoNota : ''}`;
+      x.font = `700 22px ${F}`; const ls = quebrarTexto(x, msg, W - 2 * M - 60); rr(M, y, W - 2 * M, ls.length * 32 + 36, 14, '#e6f6ea'); ls.forEach((l, i) => txt(l, M + 30, y + 18 + i * 32, 22, 700, '#2b8a3e')); y += ls.length * 32 + 60;
+    } else {
+      const msg = 'Para confirmar este pedido, basta responder o e-mail com: DE ACORDO. Após a confirmação, enviamos o link de pagamento e iniciamos a implantação.';
+      x.font = `600 21px ${F}`; const ls = quebrarTexto(x, msg, W - 2 * M - 60); rr(M, y, W - 2 * M, ls.length * 30 + 36, 14, '#fff4e0'); ls.forEach((l, i) => txt(l, M + 30, y + 18 + i * 30, 21, 600, '#8a4b00')); y += ls.length * 30 + 60;
+    }
+  }
+  // rodapé
+  y += 10; x.fillStyle = '#e3e6ea'; x.fillRect(M, y, W - 2 * M, 2); y += 20;
+  if (em.rodape) { x.font = `400 18px ${F}`; quebrarTexto(x, em.rodape, W - 2 * M - 80).forEach(l => { txt(l, W / 2, y, 18, 400, '#6b7280', 'center'); y += 26; }); y += 4; }
+  txt(`${em.nome} · ${em.doc}`, W / 2, y, 18, 600, '#4b5563', 'center'); y += 30;
+  txt('WC Desenvolvimento de Software · gerado em ' + fmtDataHora(agora()), W / 2, y, 15, 400, '#9aa1a9', 'center'); y += 50;
+  const alt = Math.max(y, Math.round(W * 1.414));
+  const out = document.createElement('canvas'); out.width = W; out.height = alt; const ox = out.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W, alt); ox.drawImage(cv, 0, 0);
+  return out;
+}
+function nomePdfOrc(o) { const c = porId('clientes', o.clienteId); return `${o.numeroPedido ? 'Pedido-' + pad4(o.numeroPedido) : 'Orcamento-' + pad4(o.numero)}-${slug(c?.nome)}.pdf`; }
+async function pdfOrc(o) { toast('Gerando PDF…'); return pdfDeCanvas(await desenharOrcamento(o)); }
+async function compartilharPdfOrc(o, texto) {
+  const blob = await pdfOrc(o); const nome = nomePdfOrc(o);
+  try { const f = new File([blob], nome, { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: texto, title: numDoc(o) }); return true; } }
+  catch (e) { if (e.name === 'AbortError') return true; }
+  baixar(blob, nome); return false;
+}
+function resumoItensTxt(o) {
+  const t = totOrc(o);
+  return (o.itens || []).map(i => `• ${i.nome} — ${String(i.qtd).replace('.', ',')} x ${money(i.preco)}${num(i.desc) ? ` (desconto de ${money(num(i.desc) * num(i.qtd))})` : ''}`).join('\n') + (t.extra ? `\n• Desconto adicional: - ${money(t.extra)}` : '') + `\n\nTotal: ${money(t.total)}` + (o.condicoes ? `\nPagamento: ${o.condicoes}` : '');
+}
+function textoEmailOrc(o) {
+  const c = porId('clientes', o.clienteId); const em = emissor(o.modelo); const pedido = !!o.numeroPedido;
+  const assunto = pedido ? `${numDoc(o)} — para sua confirmação` : `${numDoc(o)} — ${(o.itens[0] || {}).nome || 'proposta'}`;
+  const corpo = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}!\n\n` +
+    (pedido ? `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo), conforme combinamos:\n\n` : `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo), válido até ${fmtData(validadeOrc(o))}:\n\n`) +
+    resumoItensTxt(o) +
+    (pedido ? `\n\n👉 Para confirmar o pedido, basta responder este e-mail com: DE ACORDO\n\nAssim que recebermos sua confirmação, enviamos o link de pagamento e começamos a implantação.` : `\n\nSe estiver de acordo, me avise que eu envio o pedido para confirmação.`) +
+    `\n\nQualquer dúvida, fico à disposição.\n\n${em.nome}\n${S.config.suporteTel ? 'WhatsApp: ' + fmtTel(S.config.suporteTel) + '\n' : ''}WC Desenvolvimento de Software`;
+  return { para: c?.email || '', assunto, corpo };
+}
+function enviarEmailOrc(o) {
+  const e = textoEmailOrc(o);
+  modal('📧 Enviar ' + (o.numeroPedido ? 'pedido' : 'orçamento') + ' por e-mail', `<p>Para: <b>${e.para ? h(e.para) : '<span class="neg">cliente sem e-mail cadastrado</span>'}</b><br>Assunto: <b>${h(e.assunto)}</b></p>
+    <ol style="padding-left:20px;line-height:1.6"><li><b>No celular:</b> toque em <b>📤 Compartilhar PDF</b> e escolha o Gmail. O PDF já vai anexado; depois use <b>📋 Copiar texto</b> e cole no corpo.</li><li><b>No computador:</b> toque em <b>⬇️ Baixar PDF</b>, depois em <b>📧 Abrir e-mail</b> (o texto já vai pronto) e anexe o PDF.</li></ol>
+    <textarea class="i" readonly style="height:170px;font-size:13px">${h(e.corpo)}</textarea>`, {
+    largo: true,
+    botoes: [
+      { texto: '⬇️ Baixar PDF', manter: true, acao: async () => baixar(await pdfOrc(o), nomePdfOrc(o)) },
+      { texto: '📤 Compartilhar PDF', manter: true, acao: () => compartilharPdfOrc(o, e.corpo) },
+      { texto: '📋 Copiar texto', manter: true, acao: () => navigator.clipboard?.writeText(e.corpo).then(() => toast('Texto copiado', 'ok')) },
+      { texto: 'Gmail', manter: true, acao: () => window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(e.para)}&su=${encodeURIComponent(e.assunto)}&body=${encodeURIComponent(e.corpo)}`, '_blank') },
+      { texto: '📧 Abrir e-mail', classe: 'p', manter: true, acao: () => { location.href = `mailto:${e.para}?subject=${encodeURIComponent(e.assunto)}&body=${encodeURIComponent(e.corpo)}`; } }
+    ]
+  });
+}
+async function enviarWhatsOrc(o) {
+  const c = porId('clientes', o.clienteId); const em = emissor(o.modelo);
+  const texto = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}! Segue o ${numDoc(o).toLowerCase()} em PDF.\n\n${resumoItensTxt(o)}${o.numeroPedido ? '\n\nPara confirmar, me responda com: DE ACORDO 👍' : ''}\n\n${em.nome}`;
+  const foi = await compartilharPdfOrc(o, texto);
+  if (!foi) modal('📄 PDF pronto', `<p>O PDF <b>${h(nomePdfOrc(o))}</b> foi baixado.</p><p>Vou abrir o WhatsApp com a mensagem pronta. É só <b>anexar o PDF</b> (📎 → Documento) e enviar.</p>`, { botoes: [{ texto: 'Fechar' }, { texto: '💬 Abrir WhatsApp', classe: 'wa', acao: () => abrirWa(c?.telefone, texto) }] });
+}
+
+/* ---------- fluxo: pedido → aprovação → venda ---------- */
+function transformarEmPedido(o) {
+  confirmar(`Transformar o ${numDoc(o).toLowerCase()} em <b>pedido</b>? Ele ganha número de pedido e fica aguardando o cliente responder <b>DE ACORDO</b>.`, () => {
+    o.numeroPedido = proxSeq('pedidos'); o.status = 'Pedido enviado'; o.pedidoEm = agora();
+    upsert('orcamentos', o); upsert('interacoes', { clienteId: o.clienteId, texto: `${numDoc(o)} gerado a partir do orçamento nº ${pad4(o.numero)} (${money(totOrc(o).total)})` });
+    render(); detalheOrcamento(o.id); enviarEmailOrc(o);
+  }, '➡️ Gerar pedido', 'p');
+}
+function marcarAprovado(o) {
+  modal('✅ Cliente de acordo', `<form id="fa"><div class="grid g2">${campo('Data da resposta', 'data', hojeISO(), 'date')}${selectCampo('Por onde respondeu', 'canal', ['E-mail', 'WhatsApp', 'Pessoalmente'])}</div>${campo('Anotação (opcional)', 'nota', '', 'text', 'placeholder="Ex.: respondeu DE ACORDO às 14h"')}</form>`, {
+    botoes: [{ texto: 'Cancelar' }, { texto: '✅ Confirmar aprovação', classe: 'ok', acao: () => {
+      const d = lerForm($('#fa')); o.status = 'Aprovado'; o.aprovadoEm = d.data || hojeISO(); o.aprovacaoNota = `resposta por ${d.canal.toLowerCase()}${d.nota ? ' · ' + d.nota : ''}`;
+      upsert('orcamentos', o); upsert('interacoes', { clienteId: o.clienteId, texto: `${numDoc(o)} aprovado (${o.aprovacaoNota})` });
+      toast('Pedido aprovado ✔', 'ok'); render(); detalheOrcamento(o.id);
+    } }]
+  });
+}
+function marcarRecusado(o) {
+  modal('❌ Cliente recusou', campo('Motivo (opcional)', 'mot', ''), { botoes: [{ texto: 'Cancelar' }, { texto: 'Marcar como recusado', classe: 'err', acao: (f, m) => {
+    o.status = 'Recusado'; o.motivoRecusa = $('[name=mot]', m).value; upsert('orcamentos', o); upsert('interacoes', { clienteId: o.clienteId, texto: `${numDoc(o)} recusado${o.motivoRecusa ? ': ' + o.motivoRecusa : ''}` }); render(); detalheOrcamento(o.id);
+  } }] });
+}
+function finalizarVendaOrc(o) {
+  const c = porId('clientes', o.clienteId); const t = totOrc(o);
+  modal('🏁 Finalizar venda', `<p>Vai criar a venda de <b>${h(c?.nome || '')}</b> no valor de <b>${money(t.total)}</b>, como <b>${o.modelo === 'PJ' ? 'empresa' : 'pessoa física'}</b>. Cada sistema do pedido vira uma venda com sua licença.</p>
+    <form id="ff"><div class="grid g3">${selectCampo('Forma', 'forma', ['Pix', 'Cartão', 'Boleto', 'Dinheiro'])}${campo('Parcelas (cartão)', 'parcelas', 10, 'text', 'inputmode="numeric"')}${selectCampo('Pagamento', 'pagamento', ['Pendente', 'Pago'])}</div>${campo('Data do pagamento', 'dataPagamento', hojeISO(), 'date')}</form>`, {
+    botoes: [{ texto: 'Cancelar' }, { texto: '🏁 Finalizar', classe: 'ok', acao: () => {
+      const d = lerForm($('#ff'));
+      const its = (o.itens || []).map(i => ({ i, bruto: num(i.qtd) * num(i.preco), liq: num(i.qtd) * (num(i.preco) - num(i.desc)), nicho: i.nicho || porId('produtos', i.produtoId)?.nicho || '' }));
+      const sis = its.filter(x => x.nicho);
+      const grupos = sis.length ? sis.map(x => ({ nicho: x.nicho, itens: [x] })) : [{ nicho: '', itens: [] }];
+      its.filter(x => !x.nicho).forEach(x => grupos[0].itens.push(x));
+      const totLiq = its.reduce((s, x) => s + x.liq, 0) || 1;
+      const ids = [];
+      grupos.forEach((g, k) => {
+        const bruto = g.itens.reduce((s, x) => s + x.bruto, 0), liq = g.itens.reduce((s, x) => s + x.liq, 0);
+        const parteExtra = Math.round(t.extra * liq / totLiq * 100) / 100;
+        const v = upsert('vendas', { clienteId: o.clienteId, nicho: g.nicho, dataVenda: hojeISO(), valor: bruto, desconto: Math.round((bruto - liq + parteExtra) * 100) / 100, forma: d.forma, parcelas: parseInt(d.parcelas) || 1, dataPagamento: d.dataPagamento, prestador: o.modelo, docFiscal: 'RPA', pagamento: d.pagamento, contrato: 'Rascunho', impl: g.nicho ? 'Aguardando' : 'Treinado', statusLic: 'ativo', suporteValor: num(S.config.precoSuporte), suporteDia: 10, codigo: g.nicho ? codigoLic(g.nicho) : '', orcamentoId: o.id, obs: `${numDoc(o)}: ${g.itens.map(x => x.i.nome).join(', ')}` });
+        if (d.pagamento === 'Pago') registrarPagamento(v);
+        ids.push(v.id);
+      });
+      o.status = 'Finalizado'; o.finalizadoEm = agora(); o.vendaIds = ids; upsert('orcamentos', o);
+      if (c && c.etapa !== 'Implantado' && c.etapa !== 'Pós-venda') { if (!c.nicho && grupos[0].nicho) c.nicho = grupos[0].nicho; mudarEtapa(c, 'Fechado'); }
+      render();
+      modal('🎉 Venda finalizada', `<p>${ids.length > 1 ? `Foram criadas <b>${ids.length} vendas</b>` : 'A venda foi criada'} a partir do ${numDoc(o).toLowerCase()}.</p><p><b>Próximos passos para entregar:</b></p><ol style="padding-left:20px;line-height:1.6"><li>Abra a venda e toque em <b>⚙️ Gerar sistema do cliente</b>.</li><li>Publique no GitHub e cole o link na venda.</li><li>Envie com <b>📧 Entrega por e-mail</b> (botão “Instalar o app”) ou <b>💬 Mensagem de entrega</b> no WhatsApp.</li></ol>`, {
+        botoes: [{ texto: 'Fechar' }, { texto: '💼 Abrir a venda', classe: 'p', acao: () => detalheVenda(ids[0]) }]
+      });
+    } }]
+  });
+}
+function detalheOrcamento(id) {
+  const o = porId('orcamentos', id); if (!o) return; const c = porId('clientes', o.clienteId); const t = totOrc(o);
+  const st = o.status || 'Orçamento';
+  const linhaTempo = [['Orçamento', o.criado], ['Pedido enviado', o.pedidoEm], ['Aprovado', o.aprovadoEm], ['Finalizado', o.finalizadoEm]];
+  modal(`🧾 ${numDoc(o)}`, `<div class="row">${chipStatus(st, COR_ORC)}<span class="chip">${o.modelo === 'PJ' ? '🏢 Empresa' : '👤 Pessoa física'}</span>${o.numeroPedido ? `<span class="chip">ref. orçamento nº ${pad4(o.numero)}</span>` : ''}</div>
+    <div class="row" style="margin:10px 0;gap:4px;font-size:12px">${linhaTempo.map(([n, d], i) => `<span class="chip ${d ? 'vd' : 'cz'}">${i + 1}. ${n}${d ? ' · ' + (typeof d === 'number' ? fmtData(isoDe(d)) : fmtData(d)) : ''}</span>`).join('')}</div>
+    <dl class="kv"><dt>Cliente</dt><dd><b>${h(c?.nome || '—')}</b>${c?.email ? ' · ' + h(c.email) : ' · <span class="neg">sem e-mail</span>'}</dd><dt>Data</dt><dd>${fmtData(o.data)}${!o.numeroPedido ? ` · válido até ${fmtData(validadeOrc(o))}` : ''}</dd>${o.aprovacaoNota ? `<dt>Aprovação</dt><dd>${h(o.aprovacaoNota)}</dd>` : ''}${o.motivoRecusa ? `<dt>Recusa</dt><dd>${h(o.motivoRecusa)}</dd>` : ''}</dl>
+    <table class="t" style="margin-top:10px"><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Subtotal</th></tr>${o.itens.map(i => `<tr><td>${h(i.nome)}${num(i.desc) ? ` <span class="chip vd">-${money(num(i.desc) * num(i.qtd))}</span>` : ''}</td><td class="n">${String(i.qtd).replace('.', ',')}</td><td class="n">${money(num(i.qtd) * (num(i.preco) - num(i.desc)))}</td></tr>`).join('')}</table>
+    ${t.extra ? `<p class="hint" style="text-align:right">Desconto adicional: - ${money(t.extra)}</p>` : ''}<div class="tot">Total ${money(t.total)}</div>
+    ${(o.obs || []).length || o.obsLivre ? `<p class="hint" style="margin-top:10px">Observações: ${[...(o.obs || []).map(x => x.titulo), o.obsLivre ? 'texto livre' : ''].filter(Boolean).map(h).join(', ')}</p>` : ''}
+    <div class="sep"></div><div class="grid g2">
+      <button class="btn" data-a="pdf">📄 Baixar PDF</button><button class="btn wa" data-a="wa">💬 Enviar no WhatsApp</button>
+      <button class="btn" data-a="email">📧 Enviar por e-mail</button>
+      ${st === 'Orçamento' ? '<button class="btn p" data-a="pedido">➡️ Transformar em pedido</button>' : ''}
+      ${st === 'Pedido enviado' ? '<button class="btn ok" data-a="aprovar">✅ Cliente respondeu DE ACORDO</button><button class="btn err" data-a="recusar">❌ Cliente recusou</button>' : ''}
+      ${st === 'Aprovado' ? '<button class="btn ok" data-a="finalizar">🏁 Finalizar venda</button>' : ''}
+      ${st === 'Finalizado' ? (o.vendaIds || []).map((vid, i) => `<button class="btn p" data-vd="${vid}">💼 Abrir venda${(o.vendaIds || []).length > 1 ? ' ' + (i + 1) : ''}</button>`).join('') : ''}
+      <button class="btn" data-a="dup">📑 Duplicar como novo orçamento</button>
+    </div>`, {
+    largo: true,
+    onMount: (el, fechar) => {
+      $$('[data-a]', el).forEach(b => b.onclick = async () => {
+        const a = b.dataset.a;
+        if (a === 'pdf') baixar(await pdfOrc(o), nomePdfOrc(o));
+        if (a === 'wa') enviarWhatsOrc(o);
+        if (a === 'email') enviarEmailOrc(o);
+        if (a === 'pedido') { fechar(); transformarEmPedido(o); }
+        if (a === 'aprovar') { fechar(); marcarAprovado(o); }
+        if (a === 'recusar') { fechar(); marcarRecusado(o); }
+        if (a === 'finalizar') { fechar(); finalizarVendaOrc(o); }
+        if (a === 'dup') { fechar(); const n = JSON.parse(JSON.stringify(o)); ['id', 'criado', 'atualizado', 'numero', 'numeroPedido', 'pedidoEm', 'aprovadoEm', 'aprovacaoNota', 'finalizadoEm', 'vendaIds', 'motivoRecusa'].forEach(k => delete n[k]); n.status = 'Orçamento'; n.data = hojeISO(); formOrcamento(n); }
+      });
+      $$('[data-vd]', el).forEach(b => b.onclick = () => { fechar(); detalheVenda(b.dataset.vd); });
+    },
+    botoes: [{ texto: '🗑️', classe: 'err', acao: () => confirmar(`Excluir o ${numDoc(o).toLowerCase()}? As vendas já criadas continuam.`, () => { remover('orcamentos', o.id); render(); }) },
+      ...(['Orçamento', 'Pedido enviado'].includes(st) ? [{ texto: '✏️ Editar', classe: 'p', acao: () => formOrcamento(o) }] : [])]
+  });
+}
+
+/* ---------- entrega do sistema por e-mail (botão Instalar o app) ---------- */
+const LOGO_WC_URL = 'https://consultor-pro.github.io/WC-Sistemasdevendas/icon-192.png';
+function emailEntregaHTML(v, c) {
+  const link = v.link.replace(/#.*$/, '') + (v.link.includes('?') ? '&' : '?') + 'instalar=1';
+  const cor = COR_NICHO[v.nicho] || '#c8102e'; const sis = NICHOS_V[v.nicho] || 'seu sistema';
+  const acesso = v.loginUsuario ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px;background:#f6f6f8;border-radius:10px"><tr><td style="padding:14px 16px;font-size:15px;color:#333;line-height:1.6"><b>Seus dados de acesso</b><br>Usuário: <b>${h(v.loginUsuario)}</b><br>Senha: <b>${h(v.loginSenha || '')}</b><br><span style="font-size:13px;color:#777">Você pode trocar a senha em Configurações.</span></td></tr></table>` : '';
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2f4;font-family:Arial,Helvetica,sans-serif"><tr><td align="center" style="padding:8px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden">
+<tr><td style="background:#111114;border-bottom:5px solid #e10600;padding:22px 24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px"><img src="${LOGO_WC_URL}" width="44" height="44" alt="WC" style="display:block;border-radius:10px"></td><td style="color:#fff;font-size:20px;font-weight:bold">${h(sis)}<br><span style="font-size:13px;font-weight:normal;color:#bbb">${h(c?.nome || '')}</span></td></tr></table></td></tr>
+<tr><td style="padding:26px 26px 8px">
+<p style="margin:0 0 14px;font-size:20px;font-weight:bold;color:#111">Olá, ${h(primeiroNome(c?.responsavel || c?.nome))}! 👋</p>
+<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#333">Seu sistema está pronto! Toque no botão abaixo para instalar o app no celular ou no computador. Depois é só abrir pelo ícone, como qualquer aplicativo.</p>${acesso}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:6px 0 4px"><a href="${h(link)}" target="_blank" style="display:inline-block;background:${cor};color:#ffffff;font-size:18px;font-weight:bold;text-decoration:none;padding:16px 34px;border-radius:12px">📲 Instalar o app</a></td></tr></table>
+<p style="margin:12px 0 0;font-size:13px;color:#888;text-align:center;line-height:1.5">No iPhone, abra pelo Safari e toque em Compartilhar → Adicionar à Tela de Início.</p>
+${S.config.suporteTel ? `<p style="margin:16px 0 0;font-size:14px;color:#666;text-align:center">Dúvidas? Fale com o suporte no WhatsApp: <b>${h(fmtTel(S.config.suporteTel))}</b></p>` : ''}
+</td></tr><tr><td style="padding:20px 26px;border-top:1px solid #eee;font-size:13px;color:#555;text-align:center"><b style="color:#111">WC</b> Desenvolvimento de Software</td></tr></table></td></tr></table>`;
+}
+function entregaPorEmail(v) {
+  const c = porId('clientes', v.clienteId);
+  if (!v.link) { toast('Cole primeiro o link do sistema do cliente na venda (Editar venda)', 'erro'); return; }
+  const html = emailEntregaHTML(v, c); const assunto = `Seu ${NICHOS_V[v.nicho] || 'sistema'} está pronto para instalar 📲`;
+  const plano = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}!\n\nSeu sistema está pronto. Para instalar o app, abra:\n${v.link.replace(/#.*$/, '')}${v.link.includes('?') ? '&' : '?'}instalar=1${v.loginUsuario ? `\n\nUsuário: ${v.loginUsuario}\nSenha: ${v.loginSenha || ''}` : ''}\n\nWC Desenvolvimento de Software`;
+  modal('📧 Entrega por e-mail', `<p class="hint">Toque em <b>📋 Copiar e-mail</b>, abra o Gmail e <b>cole</b> no corpo: o botão “Instalar o app” vai junto, sem aparecer o link.</p><p>Para: <b>${c?.email ? h(c.email) : '<span class="neg">cliente sem e-mail</span>'}</b> · Assunto: <b>${h(assunto)}</b></p><div style="background:#f2f2f4;border-radius:12px;padding:10px;max-height:50vh;overflow:auto" id="prevEnt">${html}</div>`, {
+    largo: true,
+    botoes: [
+      { texto: '📋 Copiar e-mail', classe: 'p', manter: true, acao: async () => {
+        try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plano], { type: 'text/plain' }) })]); toast('E-mail copiado! Cole no Gmail.', 'ok'); }
+        catch (e) { const r = document.createRange(); r.selectNodeContents($('#prevEnt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); toast('E-mail copiado! Cole no Gmail.', 'ok'); }
+      } },
+      { texto: 'Abrir Gmail', manter: true, acao: () => window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(c?.email || '')}&su=${encodeURIComponent(assunto)}`, '_blank') },
+      { texto: '📧 E-mail simples (com link)', manter: true, acao: () => { location.href = `mailto:${c?.email || ''}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(plano)}`; } }
+    ]
+  });
+}
+
+/* ---------- telas ---------- */
+function registrarOrcamentos() {
+  view({
+    id: 'orcamentos', label: 'Orçamentos e pedidos', curto: 'Orçam.', icone: '🧾', render(el, p) {
+      garantirCatalogo();
+      const f = p.f || 'Abertos', q = norm(p.q || '');
+      const filtros = { 'Abertos': o => ['Orçamento', 'Pedido enviado', 'Aprovado'].includes(o.status), 'Orçamentos': o => o.status === 'Orçamento', 'Pedidos': o => o.status === 'Pedido enviado', 'Aprovados': o => o.status === 'Aprovado', 'Finalizados': o => o.status === 'Finalizado', 'Recusados': o => o.status === 'Recusado', 'Todos': () => true };
+      const l = S.orcamentos.filter(filtros[f]).filter(o => !q || norm(porId('clientes', o.clienteId)?.nome).includes(q) || String(o.numero).includes(q)).sort((a, b) => b.criado - a.criado);
+      const aguard = S.orcamentos.filter(o => o.status === 'Pedido enviado').length, aprov = S.orcamentos.filter(o => o.status === 'Aprovado').length;
+      el.innerHTML = `${aguard || aprov ? `<div class="banner az"><div class="grow">${aguard ? `⏳ <b>${aguard}</b> pedido(s) aguardando o DE ACORDO do cliente. ` : ''}${aprov ? `✅ <b>${aprov}</b> aprovado(s) para finalizar a venda.` : ''}</div></div>` : ''}
+        <input class="i search" id="q" placeholder="🔎 Buscar por cliente ou número" value="${h(p.q || '')}">
+        <div class="tabs">${Object.keys(filtros).map(k => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${k}</button>`).join('')}</div>
+        <div class="list">${l.map(itemOrc).join('') || '<div class="empty">Nada por aqui.<br>Toque em <b>+ Orçamento</b>.</div>'}</div>`;
+      $('#q').onchange = e => ir('orcamentos', { f, q: e.target.value });
+      $$('[data-f]', el).forEach(b => b.onclick = () => ir('orcamentos', { f: b.dataset.f, q: p.q }));
+      $$('[data-orc]', el).forEach(b => b.onclick = () => detalheOrcamento(b.dataset.orc));
+      fab('+ Orçamento', () => formOrcamento());
+    }
+  });
+  view({
+    id: 'produtos', label: 'Produtos e observações', curto: 'Produtos', icone: '📦', render(el, p) {
+      garantirCatalogo();
+      const aba = p.aba || 'produtos';
+      el.innerHTML = `<div class="tabs"><button data-ab="produtos" class="${aba === 'produtos' ? 'on' : ''}">📦 Produtos (${S.produtos.length})</button><button data-ab="obs" class="${aba === 'obs' ? 'on' : ''}">📝 Observações prontas (${S.observacoes.length})</button></div>` +
+        (aba === 'produtos'
+          ? `<div class="list">${S.produtos.slice().sort((a, b) => (b.ativo !== false) - (a.ativo !== false) || a.nome.localeCompare(b.nome)).map(pr => `<div class="it" data-pr="${pr.id}" style="${pr.ativo === false ? 'opacity:.55' : ''}"><div class="av" style="background:${COR_NICHO[pr.nicho] || '#495057'}">${pr.nicho ? (SIGLA_V[pr.nicho] || '').toUpperCase() : '＋'}</div><div class="m"><b>${h(pr.nome)}</b><small>${pr.nicho ? 'sistema · gera licença' : 'serviço / avulso'}${(pr.obsIds || []).length ? ` · ${pr.obsIds.length} observação(ões)` : ''}${pr.ativo === false ? ' · inativo' : ''}</small></div><div style="text-align:right"><b>${money(pr.preco)}</b>${descVigente(pr) ? `<div><span class="chip vd">${h(textoDescVigente(pr))}</span></div>` : ''}</div></div>`).join('') || '<div class="empty">Nenhum produto.</div>'}</div>`
+          : `<p class="hint" style="margin-bottom:8px">Textos prontos para o orçamento. Você escolhe quais entram; os vinculados a um produto entram sozinhos quando ele é colocado.</p><div class="list">${S.observacoes.map(ob => `<div class="it" data-ob="${ob.id}"><div class="m"><b>${h(ob.titulo)}${ob.sempre ? ' <span class="chip az">sempre</span>' : ''}</b><small style="white-space:normal">${h(preencherObs(ob.texto))}</small></div></div>`).join('') || '<div class="empty">Nenhuma observação.</div>'}</div>`);
+      $$('[data-ab]', el).forEach(b => b.onclick = () => ir('produtos', { aba: b.dataset.ab }));
+      $$('[data-pr]', el).forEach(b => b.onclick = () => formProduto(porId('produtos', b.dataset.pr)));
+      $$('[data-ob]', el).forEach(b => b.onclick = () => formObservacao(porId('observacoes', b.dataset.ob)));
+      fab(aba === 'produtos' ? '+ Produto' : '+ Observação', () => aba === 'produtos' ? formProduto() : formObservacao());
+    }
+  });
+}
+function cardConfigOrcamento(cf) {
+  return `<div class="card"><h3>🧾 Orçamentos e pedidos</h3><form id="fco">
+    <div class="grid g3">${campo('Seu e-mail (vai no orçamento)', 'emailContato', cf.emailContato, 'email')}${campo('Validade padrão (dias)', 'orcValidade', cf.orcValidade, 'text', 'inputmode="numeric"')}${selectCampo('Logo no orçamento/pedido', 'logoOrcamento', [['nunca', 'Não colocar (ainda)'], ['PJ', 'Só no modelo empresa'], ['sempre', 'Sempre']], cf.logoOrcamento || 'nunca')}</div>
+    ${campo('Condições de pagamento (padrão)', 'condicoesPadrao', cf.condicoesPadrao)}
+    ${campo('Rodapé do modelo pessoa física', 'rodapePF', cf.rodapePF, 'textarea')}
+    ${campo('Rodapé do modelo empresa', 'rodapePJ', cf.rodapePJ, 'textarea')}</form>
+    <label class="f"><span>Logo da empresa para orçamentos (se não escolher, usa a logo WC)</span><div class="row">${cf.logoOrcImg ? `<img src="${cf.logoOrcImg}" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--bd);border-radius:8px;background:#fff">` : ''}<input type="file" id="loOrc" accept="image/*">${cf.logoOrcImg ? '<button class="btn sm err" id="loOrcRm">Remover</button>' : ''}</div></label>
+    <div class="row"><button class="btn p" id="sco">Salvar</button><button class="btn" id="tco">👁️ Ver modelo PF</button><button class="btn" id="tcoJ">👁️ Ver modelo PJ</button></div></div>`;
+}
+function ligarConfigOrcamento(el) {
+  const exemplo = modelo => { garantirCatalogo(); const p = S.produtos.find(x => x.nicho) || S.produtos[0]; const c = S.clientes[0] || { id: 'x' }; const o = { clienteId: c.id, modelo, numero: 0, data: hojeISO(), validade: parseInt(S.config.orcValidade) || 7, itens: p ? [{ nome: p.nome, descricao: p.descricao, qtd: 1, preco: num(p.preco), desc: descVigente(p) }] : [], descontoExtra: 0, condicoes: S.config.condicoesPadrao, obs: S.observacoes.slice(0, 3).map(x => ({ texto: preencherObs(x.texto) })), status: 'Orçamento' }; pdfOrc(o).then(b => baixar(b, `Modelo-orcamento-${modelo}.pdf`)); };
+  $('#sco', el).onclick = () => { Object.assign(S.config, lerForm($('#fco', el))); salvar(); toast('Configuração do orçamento salva', 'ok'); };
+  $('#tco', el).onclick = () => exemplo('PF'); $('#tcoJ', el).onclick = () => exemplo('PJ');
+  $('#loOrc', el).onchange = async e => { const f = e.target.files[0]; if (!f) return; S.config.logoOrcImg = await reduzirImagem(f, 400); salvar(); toast('Logo salva', 'ok'); render(); };
+  if ($('#loOrcRm', el)) $('#loOrcRm', el).onclick = () => { S.config.logoOrcImg = ''; salvar(); render(); };
+}
+const _registrarVendas = APP.registrar;
+APP.registrar = () => { _registrarVendas(); registrarOrcamentos(); };
 
 'use strict';
 /* ===== Núcleo comum dos sistemas WC — sem banco de dados, dados no aparelho + backup ===== */
