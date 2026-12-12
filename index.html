@@ -236,9 +236,9 @@ const NICHO_TXT = { oficina: 'oficinas mecânicas', assistencia: 'assistências 
 
 var APP = {
   id: 'wcvendas', titulo: 'WC Vendas', nomePadrao: 'WC Desenvolvimento de Software', corPadrao: '#c8102e', semLicenca: true,
-  colecoes: ['vendas', 'interacoes', 'orcamentos', 'produtos', 'observacoes'], nomesColecoes: { vendas: 'Vendas', interacoes: 'Interações', orcamentos: 'Orçamentos e pedidos', produtos: 'Produtos', observacoes: 'Observações prontas' },
+  colecoes: ['vendas', 'interacoes', 'orcamentos', 'produtos', 'observacoes', 'termos', 'clausulas'], nomesColecoes: { vendas: 'Vendas', interacoes: 'Interações', orcamentos: 'Orçamentos e pedidos', produtos: 'Produtos', observacoes: 'Observações prontas', termos: 'Termos de uso', clausulas: 'Cláusulas do termo' },
   navPrincipal: ['inicio', 'funil', 'orcamentos', 'vendas', 'clientes'],
-  ordemMenu: ['funil', 'orcamentos', 'vendas', 'produtos', 'licencas', 'mensalidades', 'modelos'],
+  ordemMenu: ['funil', 'orcamentos', 'termos', 'vendas', 'produtos', 'licencas', 'mensalidades', 'modelos'],
   rotuloNome: 'Estabelecimento (nome fantasia) *', rotuloCpf: 'CNPJ ou CPF do cliente',
   categoriasEntrada: ['Venda de sistema', 'Suporte mensal', 'Personalização', 'Outros'],
   categoriasSaida: ['Taxas de cartão', 'Anúncios', 'Combustível', 'Contador', 'Impostos', 'Outros'],
@@ -588,7 +588,7 @@ function detalheVenda(id) {
     onMount: (el, fechar) => $$('[data-a]', el).forEach(b => b.onclick = async () => {
       const a = b.dataset.a;
       if (a === 'contrato') { fechar(); abrirContrato(v); }
-      if (a === 'termo') abrirTermo(ctxTermoVenda(v), () => { if (v.contrato === 'Rascunho') { v.contrato = 'Enviado'; upsert('vendas', v); } });
+      if (a === 'termo') abrirTermoVenda(v, () => { if (v.contrato === 'Rascunho') { v.contrato = 'Enviado'; upsert('vendas', v); } });
       if (a === 'proposta') { abrirWa(c?.telefone, msgCliente('proposta', c, v)); if (c && c.etapa !== 'Fechado') {} if (v.contrato === 'Rascunho') { v.contrato = 'Enviado'; upsert('vendas', v); } }
       if (a === 'entrega') abrirWa(c?.telefone, msgCliente('entrega', c, v));
       if (a === 'entregaEmail') entregaPorEmail(v);
@@ -791,7 +791,7 @@ const OBS_PADRAO = [
   ['Garantia', 'Garantia de {GARANTIA_DIAS} dias para correção de falhas, contados a partir da entrega do sistema.', true],
   ['Implantação', 'A implantação é feita em até {PRAZO_DIAS} dias úteis após a confirmação do pagamento, com treinamento online incluso.', false],
   ['Sem mensalidade', 'Pagamento único: o sistema não tem mensalidade obrigatória. O plano de suporte mensal é opcional.', false],
-  ['Personalizações', 'Alterações e personalizações pedidas depois da entrega são cobradas à parte, no valor de R$ 50,00 por personalização.', false],
+  ['Personalizações', 'Alterações e personalizações pedidas depois da entrega são cobradas à parte, no valor de R$ 100,00 por personalização.', false],
   ['Dados e backup', 'Os dados ficam no aparelho do cliente, com backup e importação. Fazer backups regulares é responsabilidade do cliente.', false],
   ['Licença de uso', 'O sistema é licenciado para uso exclusivo do cliente e não pode ser copiado, revendido ou repassado a terceiros.', false]
 ];
@@ -828,16 +828,16 @@ function gerenciarTipos() {
 }
 
 function garantirCatalogo() {
-  if (S.meta.catalogoOrc) return;
+  if (S.meta.catalogoOrc) { garantirTermos(); return; }
   S.meta.catalogoOrc = 1;
   if (!S.observacoes.length) OBS_PADRAO.forEach(([titulo, texto, sempre]) => S.observacoes.push({ id: uid(), criado: agora(), atualizado: agora(), titulo, texto, sempre }));
   if (!S.produtos.length) {
     const idObs = t => (S.observacoes.find(o => o.titulo === t) || {}).id;
     const obsSis = ['Implantação', 'Sem mensalidade', 'Personalizações', 'Dados e backup', 'Licença de uso'].map(idObs).filter(Boolean);
-    Object.entries(NICHOS_V).forEach(([n, nome]) => S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome, nicho: n, descricao: S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '', preco: precoNicho(n), descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: obsSis, funcoes: listaFuncoes(S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '').join('\n') }));
-    S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome: 'Personalização', nicho: '', descricao: 'Alteração ou função nova no sistema, sob medida.', preco: 50, descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: [] });
+    Object.entries(NICHOS_V).forEach(([n, nome]) => S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome, nicho: n, descricao: S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '', preco: precoNicho(n), descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: obsSis, cobranca: 'unico', funcoes: listaFuncoes(S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '').join('\n') }));
+    S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome: 'Personalização', nicho: '', cobranca: 'unico', descricao: 'Alteração ou função nova no sistema, sob medida.', preco: 100, descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: [] });
   }
-  salvar();
+  salvar(); garantirTermos();
 }
 function descVigente(p) {
   const v = num(p?.descValor); if (!v) return 0;
@@ -883,7 +883,9 @@ function formProduto(p) {
   modal(novo ? '📦 Novo produto' : 'Editar produto', `<form id="fpr">
     ${campo('Nome do produto *', 'nome', p.nome || '')}
     ${campo('Descrição curta (vai no orçamento)', 'descricao', p.descricao || '', 'textarea')}
+    <div class="grid g2">${selectCampo('Cobrança (vai no termo)', 'cobranca', [['unico', 'Pagamento único'], ['mensal', 'Mensalidade (preço = valor por mês)']], p.cobranca || 'unico')}<span></span></div>
     ${campo('Funcionalidades (vão no termo de uso) — uma por linha', 'funcoes', p.funcoes || (p.nicho && FUNCOES_PADRAO[p.nicho] ? listaFuncoes(FUNCOES_PADRAO[p.nicho]).join('\n') : ''), 'textarea', 'style="min-height:130px" placeholder="Cadastro de clientes\nOrçamentos pelo WhatsApp\nBackup e importação"')}
+    ${campo('Texto próprio deste sistema no termo (opcional)', 'textoTermo', p.textoTermo || '', 'textarea', 'placeholder="Regras que só valem para este sistema. Ex.: Os relatórios seguem o modelo da empresa do Cliente; fotos ficam no aparelho e ocupam espaço."')}
     <div class="grid g2">${campo('Preço (R$)', 'preco', p.preco ? dec(p.preco) : '', 'text', 'inputmode="decimal"')}${selectCampo('Tipo (sistema gera licença ao vender)', 'nicho', [['', 'Serviço / avulso (não é sistema)'], ...Object.entries(NICHOS_V), ['__novo', '➕ Criar novo tipo de sistema…']], p.nicho || '')}</div>
     <p class="hint" style="margin:4px 0 6px"><b>Desconto vigente</b> (entra sozinho no orçamento enquanto valer)</p>
     <div class="grid g3">${selectCampo('Tipo', 'descTipo', [['R$', 'Valor (R$)'], ['%', 'Porcentagem (%)']], p.descTipo || 'R$')}${campo('Desconto', 'descValor', p.descValor ? String(p.descValor).replace('.', ',') : '', 'text', 'inputmode="decimal" data-m="decimal"')}${campo('Válido até (opcional)', 'descAte', p.descAte || '', 'date')}</div>
@@ -892,7 +894,7 @@ function formProduto(p) {
     <label class="row" style="margin:12px 0 0"><input type="checkbox" name="ativo"${p.ativo !== false ? ' checked' : ''}> Produto ativo (aparece para montar orçamentos)</label></form>`, {
     largo: true,
     onMount: el => { const sel = $('[name=nicho]', el); let ant = sel.value; sel.onchange = () => { if (sel.value !== '__novo') { ant = sel.value; return; } novoTipoSistema(id => { if (id) { if (![...sel.options].some(o => o.value === id)) sel.add(new Option(NICHOS_V[id], id), sel.options[sel.options.length - 1]); sel.value = id; ant = id; } else sel.value = ant; }); }; },
-    botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir este produto? Orçamentos já feitos não mudam.', () => { remover('produtos', p.id); render(); }) }]), { texto: '📜 Ver termo', manter: true, acao: async () => { const d = lerForm($('#fpr')); const ctx = { clienteId: (S.clientes[0] || {}).id, modelo: S.config.prestadorPadrao || 'PF', sistemas: [{ nome: d.nome || 'Produto', funcoes: listaFuncoes(d.funcoes || d.descricao) }], pedido: 'nº 0000', valor: num(d.preco) }; baixar(await pdfTermo(ctx), nomePdfTermo(ctx)); } }, { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
+    botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir este produto? Orçamentos já feitos não mudam.', () => { remover('produtos', p.id); render(); }) }]), { texto: '📜 Ver termo', manter: true, acao: async () => { garantirTermos(); const d = lerForm($('#fpr')); const t = congelar(novoTermoBase((S.clientes[0] || {}).id, S.config.prestadorPadrao, [{ nome: d.nome || 'Produto', cobranca: d.cobranca, funcoes: listaFuncoes(d.funcoes || d.descricao), textoProprio: d.textoTermo }])); baixar(await pdfTermo(t), nomePdfTermo(t)); } }, { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
       const d = lerForm($('#fpr')); if (!d.nome) { toast('Informe o nome', 'erro'); return false; }
       if (d.nicho === '__novo') d.nicho = '';
       d.preco = num(d.preco); d.descValor = num(String(d.descValor || '').replace(',', '.')); d.obsIds = d.obsIds || [];
@@ -952,7 +954,7 @@ function formOrcamento(o0, clienteId) {
       };
       const addProduto = p => {
         const ja = o.itens.find(i => i.produtoId === p.id);
-        if (ja) ja.qtd = num(ja.qtd) + 1; else o.itens.push({ produtoId: p.id, nome: p.nome, descricao: p.descricao || '', nicho: p.nicho || '', qtd: 1, preco: num(p.preco), desc: descVigente(p), descTipo: descVigente(p) && p.descTipo === '%' ? '%' : 'R$', descPct: descVigente(p) && p.descTipo === '%' ? num(p.descValor) : 0 });
+        if (ja) ja.qtd = num(ja.qtd) + 1; else o.itens.push({ produtoId: p.id, nome: p.nome + (p.cobranca === 'mensal' ? ' — mensalidade' : ''), descricao: p.descricao || '', nicho: p.nicho || '', qtd: 1, preco: num(p.preco), desc: descVigente(p), descTipo: descVigente(p) && p.descTipo === '%' ? '%' : 'R$', descPct: descVigente(p) && p.descTipo === '%' ? num(p.descValor) : 0 });
         (p.obsIds || []).forEach(id => { if (!o.obsSel.includes(id)) o.obsSel.push(id); });
         desItens(); desTot(); desObs();
       };
@@ -1077,7 +1079,7 @@ async function desenharOrcamento(o) {
 }
 function nomePdfOrc(o) { const c = porId('clientes', o.clienteId); return `${o.numeroPedido ? 'Pedido-' + pad4(o.numeroPedido) : 'Orcamento-' + pad4(o.numero)}-${slug(c?.nome)}.pdf`; }
 async function pdfOrc(o) { toast('Gerando PDF…'); return pdfDeCanvas(await desenharOrcamento(o)); }
-async function arquivosOrc(o) { const a = [{ blob: await pdfOrc(o), nome: nomePdfOrc(o) }]; if (o.numeroPedido && usaTermo()) { const ctx = ctxTermoPedido(o); a.push({ blob: await pdfTermo(ctx), nome: nomePdfTermo(ctx) }); } return a; }
+async function arquivosOrc(o) { const a = [{ blob: await pdfOrc(o), nome: nomePdfOrc(o) }]; if (o.numeroPedido && usaTermo()) { const t = termoDoPedido(o); a.push({ blob: await pdfTermo(t), nome: nomePdfTermo(t) }); marcarTermoEnviado(t); } return a; }
 async function compartilharPdfOrc(o, texto) {
   if (o.numeroPedido && usaTermo()) return compartilharArquivos(await arquivosOrc(o), texto, numDoc(o));
   const blob = await pdfOrc(o); const nome = nomePdfOrc(o);
@@ -1164,6 +1166,7 @@ function finalizarVendaOrc(o) {
       });
       if (!o.aprovadoEm) { o.aprovadoEm = d.dataPagamento || hojeISO(); o.aprovacaoNota = d.pagamento === 'Pago' ? 'aceite do pedido e do termo de uso pelo pagamento' : 'venda finalizada (pagamento pendente)'; }
       o.status = 'Finalizado'; o.finalizadoEm = agora(); o.vendaIds = ids; upsert('orcamentos', o);
+      if (o.termoId && d.pagamento === 'Pago') { const tm = porId('termos', o.termoId); if (tm) { tm.status = 'Assinado'; tm.aceitoEm = d.dataPagamento || hojeISO(); upsert('termos', tm); } }
       if (c && c.etapa !== 'Implantado' && c.etapa !== 'Pós-venda') { if (!c.nicho && grupos[0].nicho) c.nicho = grupos[0].nicho; mudarEtapa(c, 'Fechado'); }
       render();
       modal('🎉 Venda finalizada', `<p>${ids.length > 1 ? `Foram criadas <b>${ids.length} vendas</b>` : 'A venda foi criada'} a partir do ${numDoc(o).toLowerCase()}.</p><p><b>Próximos passos para entregar:</b></p><ol style="padding-left:20px;line-height:1.6"><li>Abra a venda e toque em <b>⚙️ Gerar sistema do cliente</b>.</li><li>Publique no GitHub e cole o link na venda.</li><li>Envie com <b>📧 Entrega por e-mail</b> (botão “Instalar o app”) ou <b>💬 Mensagem de entrega</b> no WhatsApp.</li></ol>`, {
@@ -1197,7 +1200,7 @@ function detalheOrcamento(id) {
       $$('[data-a]', el).forEach(b => b.onclick = async () => {
         const a = b.dataset.a;
         if (a === 'pdf') baixar(await pdfOrc(o), nomePdfOrc(o));
-        if (a === 'termo') abrirTermo(ctxTermoPedido(o));
+        if (a === 'termo') { fechar(); abrirTermoPedido(o); }
         if (a === 'wa') enviarWhatsOrc(o);
         if (a === 'email') enviarEmailOrc(o);
         if (a === 'pedido') { fechar(); transformarEmPedido(o); }
@@ -1275,85 +1278,69 @@ function entregaPorEmail(v0, clienteId) {
 }
 
 
-/* ===================== TERMO DE USO (substitui o contrato) ===================== */
-const TERMO_PADRAO = `TERMO DE USO E LICENÇA DE SOFTWARE
-
-Fornecedor: {{FORNECEDOR}} ({{DOC_FORNECEDOR}})
-Cliente: {{CLIENTE}} ({{DOC_CLIENTE}})
-Sistema(s): {{SISTEMAS}}
-Pedido: {{PEDIDO}} · Valor: {{VALOR}}
-
-1. Objeto
-Este termo define as regras de uso do(s) sistema(s) acima, licenciado(s) ao Cliente por prazo indeterminado, para uso no próprio negócio.
-
-2. Funcionalidades incluídas
-{{FUNCIONALIDADES}}
-
-3. Aceite
-Ao efetuar o pagamento do pedido, o Cliente declara que leu e concorda com este termo. Não é preciso assinar.
-
-4. Entrega e implantação
-O sistema é entregue em até {{PRAZO_DIAS}} dias úteis após a confirmação do pagamento, por um link para instalar no celular, tablet ou computador, com treinamento online incluso.
-
-5. Licença de uso
-A licença é pessoal e fica vinculada ao nome e ao documento do Cliente. Não é permitido copiar, revender, emprestar, repassar a terceiros ou modificar o sistema. O uso indevido pode levar à suspensão da licença.
-
-6. Dados, privacidade e backup
-Os dados lançados ficam guardados no aparelho do Cliente; o Fornecedor não tem acesso a eles. O sistema tem backup (exportação) e importação. Fazer backups regulares é responsabilidade do Cliente; o Fornecedor não responde por perda de dados causada por troca, formatação, defeito ou perda do aparelho sem backup.
-
-7. Internet
-O sistema funciona sem internet, mas precisa se conectar pelo menos uma vez a cada 20 dias para confirmar a licença.
-
-8. Garantia e suporte
-Garantia de {{GARANTIA_DIAS}} dias para correção de falhas, contados da entrega. Suporte pelo WhatsApp {{SUPORTE}}, em horário comercial. O plano de suporte mensal é opcional e contratado à parte.
-
-9. Alterações e personalizações
-Funções novas ou alterações pedidas depois da entrega são cobradas à parte, a partir de R$ 50,00 por personalização, mediante orçamento.
-
-10. Pagamento e suspensão
-O pagamento segue as condições do pedido. Em caso de atraso de parcelas ou mensalidades, a licença pode ser suspensa após aviso com 5 dias de antecedência. Mesmo com a licença suspensa, o Cliente continua podendo baixar o backup dos seus dados.
-
-11. Atualizações
-Melhorias podem ser liberadas sem custo, sem retirar funções incluídas neste termo.
-
-12. Direito de arrependimento
-Quando aplicável (art. 49 do Código de Defesa do Consumidor), o Cliente pode desistir em até 7 dias da entrega, com devolução do valor pago.
-
-13. Responsabilidade
-O sistema é uma ferramenta de organização. As informações lançadas e as decisões tomadas com base nelas são de responsabilidade do Cliente. A responsabilidade do Fornecedor fica limitada ao valor pago pela licença.
-
-14. Foro
-Fica eleito o foro da comarca de {{FORO}} para resolver qualquer questão deste termo.`;
+/* ===================== TERMO DE USO (monta como o orçamento) ===================== */
+// Cláusulas prontas (as "padrão" entram em todo termo) + texto próprio de cada sistema (funcionalidades, cobrança e regras).
+const CLAUSULAS_PADRAO = [
+  ['Objeto', 'Este termo define as regras de uso do(s) sistema(s) descrito(s) no item 1, licenciado(s) ao Cliente por prazo indeterminado, para uso no próprio negócio.', true],
+  ['Aceite', 'Ao efetuar o pagamento, o Cliente declara que leu e concorda com este termo. Não é preciso assinar.', true],
+  ['Entrega e implantação', 'O sistema é entregue em até {{PRAZO_DIAS}} dias úteis após a confirmação do pagamento, por um link para instalar no celular, tablet ou computador, com treinamento online incluso.', true],
+  ['Licença de uso', 'A licença é pessoal e fica vinculada ao nome e ao documento do Cliente. Não é permitido copiar, revender, emprestar, repassar a terceiros ou modificar o sistema. O uso indevido pode levar à suspensão da licença.', true],
+  ['Dados, privacidade e backup', 'Os dados lançados ficam guardados no aparelho do Cliente; o Fornecedor não tem acesso a eles. O sistema tem backup (exportação) e importação. Fazer backups regulares é responsabilidade do Cliente; o Fornecedor não responde por perda de dados causada por troca, formatação, defeito ou perda do aparelho sem backup.', true],
+  ['Internet', 'O sistema funciona sem internet. Sistemas com verificação de licença precisam se conectar pelo menos uma vez a cada 20 dias para confirmá-la.', true],
+  ['Garantia e suporte', 'Garantia de {{GARANTIA_DIAS}} dias para correção de falhas, contados da entrega. Suporte pelo WhatsApp {{SUPORTE}}, em horário comercial.', true],
+  ['Alterações e personalizações', 'Funções novas ou alterações pedidas depois da entrega são cobradas à parte, no valor de {{PRECO_PERSONALIZACAO}} por personalização, mediante orçamento.', true],
+  ['Pagamento e suspensão', 'O pagamento segue as condições combinadas no pedido. Em caso de atraso de parcelas ou mensalidades, a licença pode ser suspensa após aviso com 5 dias de antecedência. Mesmo com a licença suspensa, o Cliente continua podendo baixar o backup dos seus dados.', true],
+  ['Atualizações', 'Melhorias podem ser liberadas sem custo, sem retirar funções descritas neste termo.', true],
+  ['Responsabilidade', 'O sistema é uma ferramenta de organização. As informações lançadas e as decisões tomadas com base nelas são de responsabilidade do Cliente. A responsabilidade do Fornecedor fica limitada ao valor pago pela licença.', true],
+  ['Plano de suporte mensal', 'O plano de suporte mensal inclui atendimento prioritário pelo WhatsApp, ajustes simples e ajuda com backups. Pode ser cancelado a qualquer momento, com aviso de 30 dias.', false],
+  ['Mais de um aparelho', 'A licença permite instalar o sistema em mais de um aparelho do mesmo estabelecimento. Cada aparelho guarda os próprios dados; a transferência entre aparelhos é feita pelo backup.', false]
+];
 const usaTermo = () => (S.config.documentoVenda || 'termo') === 'termo';
 const ST_TERMO = { 'Rascunho': 'Termo: pendente', 'Enviado': 'Termo: enviado', 'Assinado': 'Termo: aceito' };
+const COBRANCA = { unico: 'Pagamento único (sem mensalidade)', mensal: 'Mensalidade (cobrança todo mês enquanto o sistema estiver em uso)' };
 
-// Funcionalidades de um produto ou de um tipo de sistema (uma por linha)
+function garantirTermos() {
+  if (S.meta.termosV2) return;
+  S.meta.termosV2 = 1;
+  if (!S.clausulas.length) CLAUSULAS_PADRAO.forEach(([titulo, texto, padrao], i) => S.clausulas.push({ id: uid(), criado: agora(), atualizado: agora(), titulo, texto, padrao, ordem: i + 1 }));
+  if (!S.config.precoPersonalizacao) S.config.precoPersonalizacao = 'R$ 100,00';
+  S.observacoes.forEach(o => { if (/R\$ ?50,00 por personaliza/.test(o.texto || '')) o.texto = o.texto.replace(/R\$ ?50,00/, 'R$ 100,00'); });
+  S.produtos.forEach(p => { if (!p.cobranca) p.cobranca = 'unico'; if (p.nome === 'Personalização' && num(p.preco) === 50) p.preco = 100; });
+  salvar();
+}
 function listaFuncoes(txt) { return String(txt || '').split(/\n|;/).map(s => s.trim().replace(/^[•\-–*]\s*/, '').replace(/\.$/, '')).filter(Boolean).map(s => s[0].toUpperCase() + s.slice(1)); }
-function funcoesDe({ produtoId, nicho, nome, descricao }) {
+function funcoesDe({ produtoId, nicho, descricao }) {
   const p = (produtoId && porId('produtos', produtoId)) || (nicho && S.produtos.find(x => x.nicho === nicho && (x.funcoes || '').trim())) || null;
   if (p && (p.funcoes || '').trim()) return listaFuncoes(p.funcoes);
   if (nicho && (S.config['funcoes_' + nicho] || FUNCOES_PADRAO[nicho])) return listaFuncoes(S.config['funcoes_' + nicho] || FUNCOES_PADRAO[nicho]);
   return listaFuncoes(descricao || p?.descricao || '');
 }
-function sistemasDoPedido(o) {
-  const its = (o.itens || []).map(i => ({ i, nicho: i.nicho || porId('produtos', i.produtoId)?.nicho || '' }));
+function sistemaDoProduto(p, nome) { return { produtoId: p?.id || '', nicho: p?.nicho || '', nome: nome || p?.nome || 'Sistema', cobranca: p?.cobranca || 'unico', funcoes: funcoesDe({ produtoId: p?.id, nicho: p?.nicho, descricao: p?.descricao }), textoProprio: p?.textoTermo || '' }; }
+function clausulasOrdenadas() { return S.clausulas.slice().sort((a, b) => (a.ordem || 0) - (b.ordem || 0)); }
+function preencherTermo(t, x) {
+  const cf = S.config; const c = porId('clientes', x.clienteId) || {}; const em = emissor(x.modelo);
+  const m = { PRAZO_DIAS: cf.prazoDias || '2 (dois)', GARANTIA_DIAS: cf.garantiaDias || '90 (noventa)', SUPORTE: fmtTel(cf.suporteTel) || '[SEU WHATSAPP]', PRECO_PERSONALIZACAO: cf.precoPersonalizacao || 'R$ 100,00', FORNECEDOR: em.nome, CLIENTE: c.razao || c.nome || '[CLIENTE]' };
+  return String(t || '').replace(/\{\{(\w+)\}\}/g, (k, n) => m[n] ?? k);
+}
+function novoTermoBase(clienteId, modelo, sistemas, pedidoId) {
+  return { clienteId, modelo: modelo || S.config.prestadorPadrao || 'PF', data: hojeISO(), sistemas: sistemas || [], clausulaIds: clausulasOrdenadas().filter(c => c.padrao).map(c => c.id), livre: '', pedidoId: pedidoId || '', status: 'Rascunho' };
+}
+// Congela o texto das cláusulas escolhidas (o termo salvo não muda se a biblioteca mudar depois)
+function congelar(t) { t.clausulas = clausulasOrdenadas().filter(c => (t.clausulaIds || []).includes(c.id)).map(c => ({ id: c.id, titulo: c.titulo, texto: preencherTermo(c.texto, t) })); return t; }
+function termoDoPedido(o) {
+  const salvo = o.termoId && porId('termos', o.termoId); if (salvo) return salvo;
+  const its = (o.itens || []).map(i => ({ i, p: porId('produtos', i.produtoId), nicho: i.nicho || porId('produtos', i.produtoId)?.nicho || '' }));
   const base = its.some(x => x.nicho) ? its.filter(x => x.nicho) : its;
-  return base.map(x => ({ nome: x.i.nome, funcoes: funcoesDe({ produtoId: x.i.produtoId, nicho: x.nicho, descricao: x.i.descricao }) }));
+  return congelar(novoTermoBase(o.clienteId, o.modelo, base.map(x => sistemaDoProduto(x.p || { nicho: x.nicho, descricao: x.i.descricao }, x.i.nome.replace(/ — mensalidade$/, ''))), o.id));
 }
-function ctxTermoPedido(o) { return { clienteId: o.clienteId, modelo: o.modelo, sistemas: sistemasDoPedido(o), pedido: o.numeroPedido ? 'nº ' + pad4(o.numeroPedido) : 'orçamento nº ' + pad4(o.numero), valor: totOrc(o).total }; }
-function ctxTermoVenda(v) {
-  const o = v.orcamentoId && porId('orcamentos', v.orcamentoId);
-  const nome = NICHOS_V[v.nicho] || 'Sistema';
-  return { clienteId: v.clienteId, modelo: v.prestador, sistemas: [{ nome, funcoes: funcoesDe({ nicho: v.nicho }) }], pedido: o?.numeroPedido ? 'nº ' + pad4(o.numeroPedido) : '—', valor: valorVenda(v) };
+function termoDaVenda(v) {
+  const o = v.orcamentoId && porId('orcamentos', v.orcamentoId); if (o && o.termoId && porId('termos', o.termoId)) return porId('termos', o.termoId);
+  const p = S.produtos.find(x => x.nicho === v.nicho) || { nicho: v.nicho };
+  return congelar(novoTermoBase(v.clienteId, v.prestador, [sistemaDoProduto(p, NICHOS_V[v.nicho])], v.orcamentoId));
 }
-function textoTermo(ctx) {
-  const c = porId('clientes', ctx.clienteId) || {}; const em = emissor(ctx.modelo); const cf = S.config;
-  const varios = ctx.sistemas.length > 1;
-  const func = ctx.sistemas.map(s => (varios ? `▸ ${s.nome}\n` : '') + (s.funcoes.length ? s.funcoes.map(f => '• ' + f).join('\n') : '• [DESCREVA AS FUNCIONALIDADES DO PRODUTO]')).join('\n');
-  const m = { FORNECEDOR: em.nome, DOC_FORNECEDOR: em.doc, CLIENTE: c.razao || c.nome || '[CLIENTE]', DOC_CLIENTE: c.cpf ? (soDigitos(c.cpf).length === 14 ? 'CNPJ ' : 'CPF ') + c.cpf : '[CPF/CNPJ DO CLIENTE]', SISTEMAS: ctx.sistemas.map(s => s.nome).join(', '), PEDIDO: ctx.pedido || '—', VALOR: money(ctx.valor || 0), FUNCIONALIDADES: func, PRAZO_DIAS: cf.prazoDias || '2 (dois)', GARANTIA_DIAS: cf.garantiaDias || '90 (noventa)', SUPORTE: fmtTel(cf.suporteTel) || '[SEU WHATSAPP]', FORO: cf.foro || 'Piraju/SP' };
-  return (cf.termoUso || TERMO_PADRAO).replace(/\{\{(\w+)\}\}/g, (x, k) => m[k] ?? x);
-}
-// PDF de várias páginas A4
+function numTermo(t) { return t.numero ? 'Termo nº ' + pad4(t.numero) : 'Termo de uso'; }
+
+/* ---------- PDF (várias páginas A4) ---------- */
 function pdfDePaginas(cvs) {
   const enc = new TextEncoder(); const partes = []; const offs = []; let pos = 0;
   const add = p => { const b = typeof p === 'string' ? enc.encode(p) : p; partes.push(b); pos += b.length; };
@@ -1373,88 +1360,197 @@ function pdfDePaginas(cvs) {
   add(`xref\n0 ${tot}\n0000000000 65535 f \n${Array.from({ length: tot - 1 }, (_, k) => String(offs[k + 1]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(partes, { type: 'application/pdf' });
 }
-async function desenharTermo(ctx) {
+function blocosTermo(t) {
+  const c = porId('clientes', t.clienteId) || {}; const em = emissor(t.modelo); const ped = t.pedidoId && porId('orcamentos', t.pedidoId);
+  const B = [{ k: 'titulo', s: 'TERMO DE USO E LICENÇA DE SOFTWARE' },
+    { k: 'kv', a: 'Fornecedor:', s: `${em.nome} (${em.doc})` },
+    { k: 'kv', a: 'Cliente:', s: `${c.razao || c.nome || '[CLIENTE]'} (${c.cpf ? (soDigitos(c.cpf).length === 14 ? 'CNPJ ' : 'CPF ') + c.cpf : '[CPF/CNPJ DO CLIENTE]'})` },
+    { k: 'kv', a: 'Sistema(s):', s: (t.sistemas || []).map(s => s.nome).join(', ') || '—' },
+    { k: 'kv', a: 'Data:', s: fmtData(t.data) + (ped?.numeroPedido ? ` · Pedido nº ${pad4(ped.numeroPedido)}` : '') }];
+  const ss = t.sistemas || [];
+  B.push({ k: 'h', s: `1. ${ss.length > 1 ? 'Sistemas contratados' : 'Sistema contratado'}` });
+  ss.forEach(s => {
+    B.push({ k: 'sub', s: s.nome });
+    B.push({ k: 'kv', a: 'Cobrança:', s: COBRANCA[s.cobranca] || COBRANCA.unico });
+    B.push({ k: 'p', s: 'Funcionalidades incluídas:', b: 1 });
+    (s.funcoes && s.funcoes.length ? s.funcoes : ['[DESCREVA AS FUNCIONALIDADES NO CADASTRO DO PRODUTO]']).forEach(f => B.push({ k: 'li', s: f }));
+    if ((s.textoProprio || '').trim()) preencherTermo(s.textoProprio, t).split(/\n+/).filter(x => x.trim()).forEach(x => B.push({ k: 'p', s: x.trim() }));
+  });
+  (t.clausulas || []).forEach((cl, i) => { B.push({ k: 'h', s: `${i + 2}. ${cl.titulo}` }); cl.texto.split(/\n+/).filter(x => x.trim()).forEach(x => B.push({ k: /^\s*[•\-]/.test(x) ? 'li' : 'p', s: x.replace(/^\s*[•\-]\s*/, '') })); });
+  if ((t.livre || '').trim()) { B.push({ k: 'h', s: `${(t.clausulas || []).length + 2}. Condições adicionais` }); t.livre.split(/\n+/).filter(x => x.trim()).forEach(x => B.push({ k: 'p', s: x.trim() })); }
+  return B;
+}
+function textoTermoPlano(t) { return blocosTermo(t).map(b => b.k === 'h' ? '\n' + b.s : b.k === 'sub' ? '▸ ' + b.s : b.k === 'li' ? '• ' + b.s : b.k === 'kv' ? b.a + ' ' + b.s : b.s).join('\n').trim(); }
+async function desenharTermo(t) {
   const W = 1240, H = 1754, M = 90, F = '"Segoe UI",Roboto,Arial,sans-serif', VERM = '#e10600', ESC = '#111114';
-  const em = emissor(ctx.modelo); const linhas = textoTermo(ctx).split('\n');
-  const logo = await carregarImg(logoOrc(ctx.modelo));
-  const pags = []; let cv, x, y;
+  const em = emissor(t.modelo); const logo = await carregarImg(logoOrc(t.modelo)); const pags = []; let x, y;
   const nova = () => {
-    cv = document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.textBaseline = 'top'; pags.push(cv);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.textBaseline = 'top'; pags.push(cv);
     if (pags.length === 1) {
       x.fillStyle = ESC; x.fillRect(0, 0, W, 150); x.fillStyle = VERM; x.fillRect(0, 150, W, 7);
       let tx = M; if (logo) { x.fillStyle = '#fff'; x.fillRect(M, 25, 100, 100); const k = Math.min(88 / logo.width, 88 / logo.height); x.drawImage(logo, M + 50 - logo.width * k / 2, 75 - logo.height * k / 2, logo.width * k, logo.height * k); tx = M + 120; }
-      x.font = `700 30px ${F}`; x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText(em.nome, tx, 42);
+      x.textAlign = 'left'; x.font = `700 30px ${F}`; x.fillStyle = '#fff'; x.fillText(em.nome, tx, 42);
       x.font = `400 20px ${F}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText([em.doc, fmtTel(S.config.suporteTel)].filter(Boolean).join('  ·  '), tx, 88);
       y = 200;
     } else { x.fillStyle = VERM; x.fillRect(0, 0, W, 6); y = 70; }
   };
   const garante = hh => { if (y + hh > H - 110) nova(); };
   nova();
-  let primeira = true;
-  linhas.forEach(raw => {
-    const l = raw.trimEnd();
-    if (!l.trim()) { y += 14; return; }
-    let tam = 21, peso = 400, cor = '#2b2f36', ind = 0, al = 'left', antes = 0, txt = l.trim();
-    if (primeira) { primeira = false; tam = 34; peso = 800; cor = ESC; al = 'center'; }
-    else if (/^\d+\.\s/.test(txt)) { tam = 23; peso = 700; cor = VERM; antes = 12; }
-    else if (/^▸/.test(txt)) { tam = 21; peso = 700; cor = ESC; antes = 6; txt = txt.replace(/^▸\s*/, ''); }
-    else if (/^•/.test(txt)) { ind = 28; }
-    else if (/^(Fornecedor|Cliente|Sistema\(s\)|Pedido):/.test(txt)) { tam = 21; }
+  blocosTermo(t).forEach(b => {
+    const est = { titulo: [34, 800, ESC], h: [23, 700, VERM], sub: [22, 800, ESC], kv: [21, 400, '#2b2f36'], p: [21, b.b ? 700 : 400, '#2b2f36'], li: [21, 400, '#2b2f36'] }[b.k];
+    const [tam, peso, cor] = est; const lh = Math.round(tam * 1.45);
+    const ind = b.k === 'li' ? 46 : 0; const antes = b.k === 'h' ? 16 : b.k === 'sub' ? 10 : 0;
     x.font = `${peso} ${tam}px ${F}`;
-    const larg = W - 2 * M - ind - (/^•/.test(txt) ? 18 : 0);
-    const ls = quebrarTexto(x, /^•/.test(txt) ? txt.replace(/^•\s*/, '') : txt, larg);
-    const lh = Math.round(tam * 1.45);
-    y += antes; garante(ls.length * lh);
-    ls.forEach((s, k) => {
-      x.font = `${peso} ${tam}px ${F}`; x.fillStyle = cor; x.textAlign = al;
-      if (/^•/.test(txt) && k === 0) { x.fillStyle = VERM; x.fillText('•', M + ind - 4, y); x.fillStyle = cor; }
-      const lab = /^(Fornecedor|Cliente|Sistema\(s\)|Pedido):/.exec(s);
-      if (lab && k === 0) { x.font = `700 ${tam}px ${F}`; x.fillText(lab[0], M, y); const wl = x.measureText(lab[0] + ' ').width; x.font = `${peso} ${tam}px ${F}`; x.fillText(s.slice(lab[0].length).trim(), M + wl, y); }
-      else x.fillText(s, al === 'center' ? W / 2 : M + ind + (/^•/.test(txt) ? 18 : 0), y);
+    const larg = W - 2 * M - ind - (b.k === 'kv' ? x.measureText((b.a || '') + ' ').width : 0);
+    const ls = quebrarTexto(x, b.s, larg);
+    y += antes; garante(ls.length * lh + (b.k === 'h' ? lh : 0));
+    if (b.k === 'titulo') { x.textAlign = 'center'; x.fillStyle = cor; x.fillText(b.s, W / 2, y); y += lh + 6; x.fillStyle = VERM; x.fillRect(W / 2 - 45, y, 90, 6); y += 26; return; }
+    x.textAlign = 'left';
+    if (b.k === 'sub') { x.fillStyle = '#f5f6f8'; x.fillRect(M, y - 6, W - 2 * M, lh + 10); x.fillStyle = VERM; x.fillRect(M, y - 6, 6, lh + 10); }
+    ls.forEach((s, i) => {
+      if (b.k === 'kv') { x.font = `700 ${tam}px ${F}`; x.fillStyle = '#111'; const wl = x.measureText(b.a + ' ').width; if (i === 0) x.fillText(b.a, M, y); x.font = `${peso} ${tam}px ${F}`; x.fillStyle = cor; x.fillText(s, M + wl, y); }
+      else { if (b.k === 'li' && i === 0) { x.fillStyle = VERM; x.font = `700 ${tam}px ${F}`; x.fillText('•', M + 22, y); } x.font = `${peso} ${tam}px ${F}`; x.fillStyle = cor; x.fillText(s, M + ind + (b.k === 'sub' ? 18 : 0), y); }
       y += lh;
     });
-    if (tam === 34) { y += 6; x.fillStyle = VERM; x.fillRect(W / 2 - 45, y, 90, 6); y += 24; }
+    if (b.k === 'sub') y += 6;
   });
-  // caixa de aceite
-  const msg = `O pagamento do pedido ${ctx.pedido || ''} confirma que o Cliente leu e concorda com este Termo de Uso.`;
-  x.font = `600 21px ${F}`; let ls = quebrarTexto(x, msg, W - 2 * M - 60); garante(ls.length * 30 + 70); y += 20;
+  const msg = 'O pagamento confirma que o Cliente leu e concorda com este Termo de Uso.';
+  x.font = `600 21px ${F}`; const ls = quebrarTexto(x, msg, W - 2 * M - 60); garante(ls.length * 30 + 70); y += 20;
   x.fillStyle = '#e6f6ea'; x.fillRect(M, y, W - 2 * M, ls.length * 30 + 36); x.fillStyle = '#2b8a3e'; x.textAlign = 'left'; ls.forEach((s, i) => x.fillText(s, M + 30, y + 18 + i * 30));
-  // rodapé em todas as páginas
-  pags.forEach((p, i) => { const c2 = p.getContext('2d'); c2.textBaseline = 'top'; c2.fillStyle = '#e3e6ea'; c2.fillRect(M, H - 80, W - 2 * M, 2); c2.font = `400 16px ${F}`; c2.fillStyle = '#8a9099'; c2.textAlign = 'left'; c2.fillText(`Termo de Uso · ${ctx.sistemas.map(s => s.nome).join(', ')}`.slice(0, 90), M, H - 62); c2.textAlign = 'right'; c2.fillText(`Página ${i + 1} de ${pags.length}`, W - M, H - 62); });
+  pags.forEach((p, i) => { const c2 = p.getContext('2d'); c2.textBaseline = 'top'; c2.fillStyle = '#e3e6ea'; c2.fillRect(M, H - 80, W - 2 * M, 2); c2.font = `400 16px ${F}`; c2.fillStyle = '#8a9099'; c2.textAlign = 'left'; c2.fillText(`${numTermo(t)} · ${(t.sistemas || []).map(s => s.nome).join(', ')}`.slice(0, 90), M, H - 62); c2.textAlign = 'right'; c2.fillText(`Página ${i + 1} de ${pags.length}`, W - M, H - 62); });
   return pags;
 }
-function nomePdfTermo(ctx) { const c = porId('clientes', ctx.clienteId); return `Termo-de-uso-${slug(ctx.sistemas.map(s => s.nome).join('-')).slice(0, 40)}-${slug(c?.nome || 'cliente')}.pdf`; }
-async function pdfTermo(ctx) { toast('Gerando termo de uso…'); return pdfDePaginas(await desenharTermo(ctx)); }
+function nomePdfTermo(t) { const c = porId('clientes', t.clienteId); return `Termo-de-uso-${slug((t.sistemas || []).map(s => s.nome).join('-')).slice(0, 40) || 'sistema'}-${slug(c?.nome || 'cliente')}.pdf`; }
+async function pdfTermo(t) { toast('Gerando termo de uso…'); return pdfDePaginas(await desenharTermo(t)); }
 async function compartilharArquivos(arqs, texto, titulo) {
   try { const fs = arqs.map(a => new File([a.blob], a.nome, { type: 'application/pdf' })); if (navigator.canShare && navigator.canShare({ files: fs })) { await navigator.share({ files: fs, text: texto, title: titulo }); return true; } }
   catch (e) { if (e.name === 'AbortError') return true; }
   arqs.forEach((a, i) => setTimeout(() => baixar(a.blob, a.nome), i * 600)); return false;
 }
-// Tela do termo (a partir de uma venda ou de um pedido)
-function abrirTermo(ctx, aoEnviar) {
-  const c = porId('clientes', ctx.clienteId); const txt = textoTermo(ctx); const pend = [...new Set(txt.match(/\[[A-ZÇÃÁÀÉÍÓÚÂÊÔÕ\/ -]+\]/g) || [])];
-  const msg = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}! Segue o Termo de Uso do ${ctx.sistemas.map(s => s.nome).join(' e ')}, com tudo o que está incluso. O pagamento do pedido confirma o aceite dos termos. Qualquer dúvida, estou à disposição!`;
-  modal('📜 Termo de uso', `${pend.length ? `<div class="banner am"><div class="grow"><b>Faltam:</b> ${pend.map(h).join(', ')}<div class="hint">Preencha em Modelos e chave, nos dados do cliente ou nas funcionalidades do produto.</div></div></div>` : ''}
+function marcarTermoEnviado(t) { if (t.id && t.status === 'Rascunho') { t.status = 'Enviado'; upsert('termos', t); } }
+// Ver e enviar (serve para termo salvo ou montado na hora)
+function enviarTermo(t, aoEnviar) {
+  const c = porId('clientes', t.clienteId); const txt = textoTermoPlano(t); const pend = [...new Set(txt.match(/\[[A-ZÇÃÁÀÉÍÓÚÂÊÔÕ\/ -]+\]/g) || [])];
+  const nomes = (t.sistemas || []).map(s => s.nome).join(' e ');
+  const msg = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}! Segue o Termo de Uso do ${nomes}, com tudo o que está incluso. O pagamento confirma o aceite dos termos. Qualquer dúvida, estou à disposição!`;
+  const ok = () => { marcarTermoEnviado(t); aoEnviar && aoEnviar(); };
+  modal('📜 ' + numTermo(t), `${pend.length ? `<div class="banner am"><div class="grow"><b>Faltam:</b> ${pend.map(h).join(', ')}<div class="hint">Preencha em Modelos e chave, nos dados do cliente ou nas funcionalidades do produto.</div></div></div>` : ''}
     <div style="border:1px solid var(--bd);border-radius:10px;padding:16px;max-height:50vh;overflow:auto;font-size:13.5px;line-height:1.5;background:#fff;white-space:pre-wrap">${h(txt)}</div>`, {
     largo: true,
     botoes: [
-      { texto: '⬇️ Baixar PDF', manter: true, acao: async () => baixar(await pdfTermo(ctx), nomePdfTermo(ctx)) },
-      { texto: '📧 E-mail', manter: true, acao: async () => { baixar(await pdfTermo(ctx), nomePdfTermo(ctx)); location.href = `mailto:${c?.email || ''}?subject=${encodeURIComponent('Termo de uso — ' + ctx.sistemas.map(s => s.nome).join(', '))}&body=${encodeURIComponent(msg + '\n\n(PDF do termo em anexo)')}`; aoEnviar && aoEnviar(); } },
-      { texto: '💬 WhatsApp', classe: 'wa', manter: true, acao: async () => { const b = await pdfTermo(ctx); const foi = await compartilharArquivos([{ blob: b, nome: nomePdfTermo(ctx) }], msg, 'Termo de uso'); if (!foi) abrirWa(c?.telefone, msg + '\n\n(o PDF foi baixado: anexe em 📎 → Documento)'); aoEnviar && aoEnviar(); } }
+      { texto: '⬇️ Baixar PDF', manter: true, acao: async () => baixar(await pdfTermo(t), nomePdfTermo(t)) },
+      { texto: '📧 E-mail', manter: true, acao: async () => { baixar(await pdfTermo(t), nomePdfTermo(t)); location.href = `mailto:${c?.email || ''}?subject=${encodeURIComponent('Termo de uso — ' + nomes)}&body=${encodeURIComponent(msg + '\n\n(PDF do termo em anexo)')}`; ok(); } },
+      { texto: '💬 WhatsApp', classe: 'wa', manter: true, acao: async () => { const b = await pdfTermo(t); const foi = await compartilharArquivos([{ blob: b, nome: nomePdfTermo(t) }], msg, 'Termo de uso'); if (!foi) abrirWa(c?.telefone, msg + '\n\n(o PDF foi baixado: anexe em 📎 → Documento)'); ok(); } }
     ]
   });
 }
+
+/* ---------- montar o termo ---------- */
+function formTermo(t0, preset) {
+  garantirCatalogo();
+  const novo = !t0 || !t0.id;
+  const t = t0 ? JSON.parse(JSON.stringify(t0)) : Object.assign(novoTermoBase(), preset || {});
+  if (!t.clausulaIds) t.clausulaIds = (t.clausulas || []).map(c => c.id);
+  let cli = t.clienteId;
+  modal(novo ? '📜 Novo termo de uso' : 'Editar ' + numTermo(t), `<form id="ft">${campoCliente(cli)}
+    <div class="grid g2">${selectCampo('Fornecedor', 'modelo', [['PF', 'Pessoa física (meu CPF)'], ['PJ', 'Empresa (WC Consultoria)']], t.modelo)}${campo('Data', 'data', t.data, 'date')}</div>
+    <div class="row sp" style="margin:8px 0 6px"><b>Sistema(s) do termo</b><button type="button" class="btn p" id="addSis">➕ Adicionar sistema</button></div>
+    <div id="tSis"></div>
+    <p class="hint" style="margin:10px 0 6px"><b>Cláusulas</b> — as padrão já vêm marcadas; marque as extras que quiser.</p>
+    <div id="tCl"></div>
+    ${campo('Condições adicionais (opcional)', 'livre', t.livre || '', 'textarea')}</form>`, {
+    largo: true,
+    onMount: el => {
+      const desSis = () => {
+        $('#tSis', el).innerHTML = (t.sistemas || []).map((s, k) => `<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row sp"><b>${h(s.nome)}</b><div class="row"><select class="i" data-cb="${k}" style="width:auto">${Object.entries({ unico: 'Pagamento único', mensal: 'Mensalidade' }).map(([v, l]) => `<option value="${v}"${s.cobranca === v ? ' selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn sm err" data-rs="${k}">✕</button></div></div><small class="mut">${s.funcoes.length} funcionalidade(s)${(s.textoProprio || '').trim() ? ' + texto próprio do sistema' : ''} — vêm do cadastro do produto</small></div>`).join('') || '<p class="mut">Nenhum sistema ainda. Toque em <b>➕ Adicionar sistema</b>.</p>';
+        $$('[data-cb]', el).forEach(sl => sl.onchange = () => { t.sistemas[+sl.dataset.cb].cobranca = sl.value; });
+        $$('[data-rs]', el).forEach(b => b.onclick = () => { t.sistemas.splice(+b.dataset.rs, 1); desSis(); });
+      };
+      const desCl = () => {
+        $('#tCl', el).innerHTML = clausulasOrdenadas().map(cl => `<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer"><input type="checkbox" data-cl="${cl.id}"${t.clausulaIds.includes(cl.id) ? ' checked' : ''} style="margin-top:3px"><span><b style="font-size:14px">${h(cl.titulo)}</b>${cl.padrao ? ' <span class="chip az">padrão</span>' : ''}<br><small class="mut">${h(preencherTermo(cl.texto, t))}</small></span></label>`).join('');
+        $$('[data-cl]', el).forEach(cb => cb.onchange = () => { t.clausulaIds = t.clausulaIds.filter(x => x !== cb.dataset.cl); if (cb.checked) t.clausulaIds.push(cb.dataset.cl); });
+      };
+      $('#addSis', el).onclick = () => {
+        const lista = S.produtos.filter(p => p.ativo !== false).sort((a, b) => (!!b.nicho - !!a.nicho) || a.nome.localeCompare(b.nome));
+        modal('➕ Adicionar sistema', `<div class="list">${lista.map(p => `<div class="it" data-as="${p.id}"><div class="av" style="background:${COR_NICHO[p.nicho] || '#495057'}">${p.nicho ? h((SIGLA_V[p.nicho] || '??').toUpperCase()) : '＋'}</div><div class="m"><b>${h(p.nome)}</b><small>${p.cobranca === 'mensal' ? 'mensalidade' : 'pagamento único'} · ${funcoesDe({ produtoId: p.id, nicho: p.nicho, descricao: p.descricao }).length} funcionalidade(s)</small></div></div>`).join('')}</div>`, {
+          onMount: (m, fechar) => $$('[data-as]', m).forEach(b => b.onclick = () => { const p = porId('produtos', b.dataset.as); if (!t.sistemas.some(s => s.produtoId === p.id)) t.sistemas.push(sistemaDoProduto(p)); desSis(); toast(p.nome + ' incluído no termo', 'ok'); fechar(); }),
+          botoes: [{ texto: 'Fechar' }]
+        });
+      };
+      $('#cliBtn', el).onclick = () => escolherCliente(c => { cli = c.id; $('#cliNome', el).innerHTML = `<b>${h(c.nome)}</b> <small class="mut">${h(fmtTel(c.telefone))}</small>`; });
+      desSis(); desCl();
+    },
+    botoes: [{ texto: 'Cancelar' }, { texto: '💾 Salvar termo', classe: 'p', acao: () => {
+      const d = lerForm($('#ft'));
+      if (!cli) { toast('Escolha o cliente', 'erro'); return false; }
+      if (!t.sistemas.length) { toast('Inclua pelo menos um sistema', 'erro'); return false; }
+      Object.assign(t, { clienteId: cli, modelo: d.modelo, data: d.data || hojeISO(), livre: d.livre });
+      congelar(t); if (!t.numero) t.numero = proxSeq('termos');
+      const s = upsert('termos', t);
+      if (s.pedidoId) { const o = porId('orcamentos', s.pedidoId); if (o && o.termoId !== s.id) { o.termoId = s.id; upsert('orcamentos', o); } }
+      toast(numTermo(s) + ' salvo', 'ok'); render(); detalheTermo(s.id);
+    } }]
+  });
+}
+function detalheTermo(id) {
+  const t = porId('termos', id); if (!t) return; const c = porId('clientes', t.clienteId); const ped = t.pedidoId && porId('orcamentos', t.pedidoId);
+  modal('📜 ' + numTermo(t), `<div class="row">${chipStatus(t.status === 'Assinado' ? 'Aceito' : t.status === 'Enviado' ? 'Enviado' : 'Pendente', { 'Aceito': 'vd', 'Enviado': 'az', 'Pendente': 'cz' })}<span class="chip">${t.modelo === 'PJ' ? '🏢 Empresa' : '👤 Pessoa física'}</span>${ped ? `<span class="chip">${h(numsDoc(ped))}</span>` : ''}</div>
+    <dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd><b>${h(c?.nome || '—')}</b></dd><dt>Data</dt><dd>${fmtData(t.data)}</dd><dt>Sistemas</dt><dd>${(t.sistemas || []).map(s => `${h(s.nome)} <small class="mut">(${s.cobranca === 'mensal' ? 'mensalidade' : 'pagamento único'})</small>`).join('<br>')}</dd><dt>Cláusulas</dt><dd>${(t.clausulas || []).length}${(t.livre || '').trim() ? ' + condições adicionais' : ''}</dd></dl>
+    <div class="sep"></div><div class="grid g2"><button class="btn p" data-a="enviar">📤 Ver / enviar (PDF, e-mail, WhatsApp)</button>${t.status !== 'Assinado' ? '<button class="btn ok" data-a="aceito">✅ Marcar como aceito (pago)</button>' : ''}<button class="btn" data-a="dup">📑 Duplicar</button></div>`, {
+    largo: true,
+    onMount: (el, fechar) => $$('[data-a]', el).forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === 'enviar') enviarTermo(t, () => { render(); });
+      if (a === 'aceito') { t.status = 'Assinado'; t.aceitoEm = hojeISO(); upsert('termos', t); fechar(); render(); detalheTermo(t.id); }
+      if (a === 'dup') { fechar(); const n = JSON.parse(JSON.stringify(t)); ['id', 'criado', 'atualizado', 'numero', 'aceitoEm'].forEach(k => delete n[k]); n.status = 'Rascunho'; n.pedidoId = ''; n.data = hojeISO(); formTermo(n); }
+    }),
+    botoes: [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir este termo?', () => { if (ped && ped.termoId === t.id) { delete ped.termoId; upsert('orcamentos', ped); } remover('termos', t.id); render(); }) }, { texto: '✏️ Editar', classe: 'p', acao: () => formTermo(t) }]
+  });
+}
+// Termo a partir do pedido: abre o salvo, ou monta já preenchido com os sistemas do pedido
+function abrirTermoPedido(o) {
+  if (o.termoId && porId('termos', o.termoId)) return detalheTermo(o.termoId);
+  const t = termoDoPedido(o); formTermo(Object.assign(t, { id: undefined }));
+}
+function abrirTermoVenda(v, aoEnviar) {
+  const o = v.orcamentoId && porId('orcamentos', v.orcamentoId);
+  if (o && o.termoId && porId('termos', o.termoId)) return detalheTermo(o.termoId);
+  enviarTermo(termoDaVenda(v), aoEnviar);
+}
+function formClausula(cl) {
+  const novo = !cl; cl = cl ? Object.assign({}, cl) : { padrao: false, ordem: (S.clausulas.length + 1) };
+  modal(novo ? '📝 Nova cláusula pronta' : 'Editar cláusula', `<form id="fcl">${campo('Título', 'titulo', cl.titulo || '')}${campo('Texto', 'texto', cl.texto || '', 'textarea', 'style="min-height:140px"')}
+    <div class="grid g2">${campo('Ordem no termo', 'ordem', cl.ordem || '', 'text', 'inputmode="numeric"')}<label class="row" style="margin-top:22px"><input type="checkbox" name="padrao"${cl.padrao ? ' checked' : ''}> Padrão (entra em todo termo)</label></div>
+    <p class="hint">Pode usar {{PRAZO_DIAS}}, {{GARANTIA_DIAS}}, {{SUPORTE}}, {{PRECO_PERSONALIZACAO}}, {{FORNECEDOR}} e {{CLIENTE}}.</p></form>`, {
+    botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir esta cláusula? Termos já salvos não mudam.', () => { remover('clausulas', cl.id); render(); }) }]), { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
+      const d = lerForm($('#fcl')); if (!d.titulo || !d.texto) { toast('Preencha título e texto', 'erro'); return false; }
+      d.ordem = parseInt(d.ordem) || S.clausulas.length + 1; upsert('clausulas', Object.assign(cl, d)); toast('Cláusula salva', 'ok'); render();
+    } }]
+  });
+}
 function cardConfigTermo(cf) {
-  return `<div class="card"><h3>📜 Termo de uso (vai junto com o pedido)</h3>
-    <p class="hint">O cliente recebe o pedido + este termo. <b>O pagamento confirma o aceite</b>, sem assinatura. As funcionalidades vêm do cadastro de cada produto. Campos: {{FORNECEDOR}}, {{DOC_FORNECEDOR}}, {{CLIENTE}}, {{DOC_CLIENTE}}, {{SISTEMAS}}, {{PEDIDO}}, {{VALOR}}, {{FUNCIONALIDADES}}, {{PRAZO_DIAS}}, {{GARANTIA_DIAS}}, {{SUPORTE}}, {{FORO}}.</p>
-    ${selectCampo('Documento da venda', 'documentoVenda', [['termo', 'Termo de uso (aceite pelo pagamento)'], ['contrato', 'Contrato para assinar (antigo)']], cf.documentoVenda || 'termo')}
-    <label class="f"><span>Texto do termo</span><textarea class="i" id="tmT" style="min-height:300px;font-size:13px">${h(cf.termoUso || TERMO_PADRAO)}</textarea></label>
-    <div class="row"><button class="btn p" id="tmS">Salvar termo</button><button class="btn" id="tmV">👁️ Ver exemplo em PDF</button><button class="btn err" id="tmR">↩️ Voltar ao texto padrão</button></div></div>`;
+  return `<div class="card"><h3>📜 Termo de uso</h3><p class="hint">O cliente recebe o pedido + o termo. <b>O pagamento confirma o aceite</b>. As cláusulas ficam em <b>☰ → Termos de uso → Cláusulas prontas</b>; as funcionalidades, a cobrança e o texto próprio ficam no cadastro de cada produto.</p>
+    <div class="grid g2">${selectCampo('Documento da venda', 'documentoVenda', [['termo', 'Termo de uso (aceite pelo pagamento)'], ['contrato', 'Contrato para assinar (antigo)']], cf.documentoVenda || 'termo')}${campo('Valor da personalização (no termo)', 'precoPersonalizacao', cf.precoPersonalizacao || 'R$ 100,00')}</div>
+    <div class="row"><button class="btn p" id="tmS">Salvar</button><button class="btn" id="tmC">📝 Ver cláusulas prontas</button></div></div>`;
 }
 function ligarConfigTermo(el) {
-  $('#tmS', el).onclick = () => { const t = $('#tmT', el).value.trim(); S.config.termoUso = t && t !== TERMO_PADRAO.trim() ? t : ''; S.config.documentoVenda = $('[name=documentoVenda]', el).value; salvar(); toast('Termo salvo', 'ok'); render(); };
-  $('#tmR', el).onclick = () => confirmar('Voltar ao texto padrão do termo?', () => { S.config.termoUso = ''; salvar(); render(); });
-  $('#tmV', el).onclick = async () => { garantirCatalogo(); const p = S.produtos.find(x => x.nicho) || S.produtos[0]; const c = S.clientes[0] || {}; const ctx = { clienteId: c.id, modelo: S.config.prestadorPadrao || 'PF', sistemas: [{ nome: p?.nome || 'Sistema', funcoes: p ? funcoesDe({ produtoId: p.id, nicho: p.nicho, descricao: p.descricao }) : [] }], pedido: 'nº 0000', valor: num(p?.preco) }; baixar(await pdfTermo(ctx), 'Exemplo-termo-de-uso.pdf'); };
+  $('#tmS', el).onclick = () => { S.config.documentoVenda = $('[name=documentoVenda]', el).value; S.config.precoPersonalizacao = $('[name=precoPersonalizacao]', el).value || 'R$ 100,00'; salvar(); toast('Salvo', 'ok'); render(); };
+  $('#tmC', el).onclick = () => ir('termos', { aba: 'cl' });
+}
+function registrarTermos() {
+  view({
+    id: 'termos', label: 'Termos de uso', curto: 'Termos', icone: '📜', render(el, p) {
+      garantirCatalogo();
+      const aba = p.aba || 'tm';
+      el.innerHTML = `<div class="tabs"><button data-ab="tm" class="${aba === 'tm' ? 'on' : ''}">📜 Termos (${S.termos.length})</button><button data-ab="cl" class="${aba === 'cl' ? 'on' : ''}">📝 Cláusulas prontas (${S.clausulas.length})</button></div>` + (aba === 'tm'
+        ? `<div class="list">${S.termos.slice().sort((a, b) => b.criado - a.criado).map(t => `<div class="it" data-tm="${t.id}"><div class="av" style="background:#495057">TU</div><div class="m"><b>${h(porId('clientes', t.clienteId)?.nome || '—')}</b><small>${numTermo(t)} · ${fmtData(t.data)} · ${h((t.sistemas || []).map(s => s.nome).join(', '))}</small></div>${chipStatus(t.status === 'Assinado' ? 'Aceito' : t.status === 'Enviado' ? 'Enviado' : 'Pendente', { 'Aceito': 'vd', 'Enviado': 'az', 'Pendente': 'cz' })}</div>`).join('') || '<div class="empty">Nenhum termo ainda.<br>O termo também é montado sozinho a partir do pedido.</div>'}</div>`
+        : `<p class="hint" style="margin-bottom:8px">Textos que valem para todos os sistemas. As <b>padrão</b> entram sozinhas em todo termo; as outras você marca na hora de montar.</p><div class="list">${clausulasOrdenadas().map(cl => `<div class="it" data-cl="${cl.id}"><div class="av" style="background:${cl.padrao ? '#1864ab' : '#868e96'}">${cl.ordem || ''}</div><div class="m"><b>${h(cl.titulo)}${cl.padrao ? ' <span class="chip az">padrão</span>' : ''}</b><small style="white-space:normal">${h(preencherTermo(cl.texto, { modelo: S.config.prestadorPadrao }))}</small></div></div>`).join('')}</div>`);
+      $$('[data-ab]', el).forEach(b => b.onclick = () => ir('termos', { aba: b.dataset.ab }));
+      $$('[data-tm]', el).forEach(b => b.onclick = () => detalheTermo(b.dataset.tm));
+      $$('[data-cl]', el).forEach(b => b.onclick = () => formClausula(porId('clausulas', b.dataset.cl)));
+      fab(aba === 'tm' ? '+ Termo' : '+ Cláusula', () => aba === 'tm' ? formTermo() : formClausula());
+    }
+  });
 }
 
 /* ---------- telas ---------- */
@@ -1509,7 +1605,7 @@ function ligarConfigOrcamento(el) {
   if ($('#loOrcRm', el)) $('#loOrcRm', el).onclick = () => { S.config.logoOrcImg = ''; salvar(); render(); };
 }
 const _registrarVendas = APP.registrar;
-APP.registrar = () => { _registrarVendas(); registrarOrcamentos(); };
+APP.registrar = () => { _registrarVendas(); registrarOrcamentos(); registrarTermos(); };
 
 'use strict';
 /* ===== Núcleo comum dos sistemas WC — sem banco de dados, dados no aparelho + backup ===== */
