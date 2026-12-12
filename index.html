@@ -282,7 +282,7 @@ var APP = {
     return `<div class="sep"></div><div class="row">${chipStatus(c.etapa || 'Prospecção', COR_ET)}${c.proxData ? `<span class="chip ${c.proxData <= hojeISO() ? 'vm' : 'az'}">📅 ${fmtData(c.proxData)} · ${h(c.proxAcao || 'próxima ação')}</span>` : ''}</div>
       <p class="hint" style="margin:10px 0 4px">Mover etapa:</p><div class="row">${ETAPAS.filter(e => e !== (c.etapa || 'Prospecção')).map(e => `<button class="btn sm" data-et="${e}">${e}</button>`).join('')}</div>
       <p class="hint" style="margin:10px 0 4px">Mensagens prontas:</p><div class="row">${[['prospeccao', 'Primeiro contato'], ['video', 'Enviar vídeo'], ['retorno', 'Retorno'], ['reuniao', 'Confirmar reunião'], ['posvenda', 'Pós-venda']].map(([k, n]) => `<button class="btn sm wa" data-msg="${k}">💬 ${n}</button>`).join('')}</div>
-      <div class="row" style="margin-top:10px"><button class="btn sm" data-demo>🧪 Gerar demo com o nome dele</button><button class="btn sm" data-no>🧾 Novo orçamento</button><button class="btn sm p" data-nv>💼 Nova venda</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-demo>🧪 Gerar demo com o nome dele</button><button class="btn sm" data-no>🧾 Novo orçamento</button>${S.vendas.some(v => v.clienteId === c.id && v.link) ? '<button class="btn sm" data-ent>📧 Entregar sistemas</button>' : ''}<button class="btn sm p" data-nv>💼 Nova venda</button></div>
        ${(() => { const os = S.orcamentos.filter(o => o.clienteId === c.id).sort((a, b) => b.criado - a.criado); return os.length ? `<div class="sep"></div><h3>🧾 Orçamentos e pedidos (${os.length})</h3><div class="list">${os.map(itemOrc).join('')}</div>` : ''; })()}
       <div class="sep"></div><h3>💼 Vendas (${vs.length})</h3><div class="list">${vs.map(itemVenda).join('') || '<p class="mut">Nenhuma venda ainda.</p>'}</div>
       <h3>📝 Histórico</h3><div class="row"><input class="i grow" id="novaNota" placeholder="Anotar contato, objeção, combinado..."><button class="btn sm p" data-nota>Anotar</button></div>
@@ -294,6 +294,7 @@ var APP = {
     $$('[data-vd]', el).forEach(b => b.onclick = () => { fechar(); detalheVenda(b.dataset.vd); });
     $('[data-nv]', el).onclick = () => { fechar(); formVenda(null, c.id); };
     $('[data-no]', el).onclick = () => { fechar(); formOrcamento(null, c.id); };
+    if ($('[data-ent]', el)) $('[data-ent]', el).onclick = () => entregaPorEmail(null, c.id);
     $$('[data-orc]', el).forEach(b => b.onclick = () => { fechar(); detalheOrcamento(b.dataset.orc); });
     $('[data-demo]', el).onclick = () => gerarDemoCliente(c);
     $('[data-nota]', el).onclick = () => { const t = $('#novaNota', el).value.trim(); if (!t) return; upsert('interacoes', { clienteId: c.id, texto: t }); fechar(); detalheCliente(c.id); };
@@ -1206,35 +1207,61 @@ function detalheOrcamento(id) {
 
 /* ---------- entrega do sistema por e-mail (botão Instalar o app) ---------- */
 const LOGO_WC_URL = 'https://consultor-pro.github.io/WC-Sistemasdevendas/icon-192.png';
-function emailEntregaHTML(v, c) {
-  const link = v.link.replace(/#.*$/, '') + (v.link.includes('?') ? '&' : '?') + 'instalar=1';
-  const cor = COR_NICHO[v.nicho] || '#c8102e'; const sis = NICHOS_V[v.nicho] || 'seu sistema';
-  const acesso = v.loginUsuario ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px;background:#f6f6f8;border-radius:10px"><tr><td style="padding:14px 16px;font-size:15px;color:#333;line-height:1.6"><b>Seus dados de acesso</b><br>Usuário: <b>${h(v.loginUsuario)}</b><br>Senha: <b>${h(v.loginSenha || '')}</b><br><span style="font-size:13px;color:#777">Você pode trocar a senha em Configurações.</span></td></tr></table>` : '';
+const linkInstalar = v => v.link.replace(/#.*$/, '') + (v.link.includes('?') ? '&' : '?') + 'instalar=1';
+const nomeSis = v => NICHOS_V[v.nicho] || (v.obs || '').replace(/^.*?:\s*/, '') || 'Sistema';
+// Um e-mail com todos os sistemas escolhidos do cliente, cada um com o seu botão "Instalar"
+function emailEntregaHTML(vs, c) {
+  const varios = vs.length > 1;
+  const blocos = vs.map(v => {
+    const cor = COR_NICHO[v.nicho] || '#c8102e';
+    const acesso = v.loginUsuario ? `<p style="margin:10px 0 0;font-size:14px;color:#444;line-height:1.6;text-align:center">Usuário: <b>${h(v.loginUsuario)}</b> · Senha: <b>${h(v.loginSenha || '')}</b></p>` : '';
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:1px solid #e6e6ea;border-radius:12px;border-left:6px solid ${cor}"><tr><td style="padding:16px 18px">
+<p style="margin:0 0 12px;font-size:18px;font-weight:bold;color:#111;text-align:center">${h(nomeSis(v))}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><a href="${h(linkInstalar(v))}" target="_blank" style="display:inline-block;background:${cor};color:#ffffff;font-size:17px;font-weight:bold;text-decoration:none;padding:14px 30px;border-radius:12px">📲 Instalar ${varios ? h(nomeSis(v)) : 'o app'}</a></td></tr></table>${acesso}
+</td></tr></table>`;
+  }).join('');
+  const titulo = varios ? `Seus ${vs.length} sistemas estão prontos` : nomeSis(vs[0]);
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2f4;font-family:Arial,Helvetica,sans-serif"><tr><td align="center" style="padding:8px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden">
-<tr><td style="background:#111114;border-bottom:5px solid #e10600;padding:22px 24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px"><img src="${LOGO_WC_URL}" width="44" height="44" alt="WC" style="display:block;border-radius:10px"></td><td style="color:#fff;font-size:20px;font-weight:bold">${h(sis)}<br><span style="font-size:13px;font-weight:normal;color:#bbb">${h(c?.nome || '')}</span></td></tr></table></td></tr>
+<tr><td style="background:#111114;border-bottom:5px solid #e10600;padding:22px 24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px"><img src="${LOGO_WC_URL}" width="44" height="44" alt="WC" style="display:block;border-radius:10px"></td><td style="color:#fff;font-size:20px;font-weight:bold">${h(titulo)}<br><span style="font-size:13px;font-weight:normal;color:#bbb">${h(c?.nome || '')}</span></td></tr></table></td></tr>
 <tr><td style="padding:26px 26px 8px">
 <p style="margin:0 0 14px;font-size:20px;font-weight:bold;color:#111">Olá, ${h(primeiroNome(c?.responsavel || c?.nome))}! 👋</p>
-<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#333">Seu sistema está pronto! Toque no botão abaixo para instalar o app no celular ou no computador. Depois é só abrir pelo ícone, como qualquer aplicativo.</p>${acesso}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:6px 0 4px"><a href="${h(link)}" target="_blank" style="display:inline-block;background:${cor};color:#ffffff;font-size:18px;font-weight:bold;text-decoration:none;padding:16px 34px;border-radius:12px">📲 Instalar o app</a></td></tr></table>
-<p style="margin:12px 0 0;font-size:13px;color:#888;text-align:center;line-height:1.5">No iPhone, abra pelo Safari e toque em Compartilhar → Adicionar à Tela de Início.</p>
+<p style="margin:0 0 18px;font-size:16px;line-height:1.55;color:#333">${varios ? 'Seus sistemas estão prontos! Toque no botão de cada um para instalar o app no celular ou no computador.' : 'Seu sistema está pronto! Toque no botão abaixo para instalar o app no celular ou no computador.'} Depois é só abrir pelo ícone, como qualquer aplicativo.</p>
+${blocos}
+${vs.some(v => v.loginUsuario) ? '<p style="margin:0 0 6px;font-size:13px;color:#777;text-align:center">Você pode trocar a senha depois, em Configurações de cada sistema.</p>' : ''}
+<p style="margin:8px 0 0;font-size:13px;color:#888;text-align:center;line-height:1.5">No iPhone, abra pelo Safari e toque em Compartilhar → Adicionar à Tela de Início.</p>
 ${S.config.suporteTel ? `<p style="margin:16px 0 0;font-size:14px;color:#666;text-align:center">Dúvidas? Fale com o suporte no WhatsApp: <b>${h(fmtTel(S.config.suporteTel))}</b></p>` : ''}
 </td></tr><tr><td style="padding:20px 26px;border-top:1px solid #eee;font-size:13px;color:#555;text-align:center"><b style="color:#111">WC</b> Desenvolvimento de Software</td></tr></table></td></tr></table>`;
 }
-function entregaPorEmail(v) {
-  const c = porId('clientes', v.clienteId);
-  if (!v.link) { toast('Cole primeiro o link do sistema do cliente na venda (Editar venda)', 'erro'); return; }
-  const html = emailEntregaHTML(v, c); const assunto = `Seu ${NICHOS_V[v.nicho] || 'sistema'} está pronto para instalar 📲`;
-  const plano = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}!\n\nSeu sistema está pronto. Para instalar o app, abra:\n${v.link.replace(/#.*$/, '')}${v.link.includes('?') ? '&' : '?'}instalar=1${v.loginUsuario ? `\n\nUsuário: ${v.loginUsuario}\nSenha: ${v.loginSenha || ''}` : ''}\n\nWC Desenvolvimento de Software`;
-  modal('📧 Entrega por e-mail', `<p class="hint">Toque em <b>📋 Copiar e-mail</b>, abra o Gmail e <b>cole</b> no corpo: o botão “Instalar o app” vai junto, sem aparecer o link.</p><p>Para: <b>${c?.email ? h(c.email) : '<span class="neg">cliente sem e-mail</span>'}</b> · Assunto: <b>${h(assunto)}</b></p><div style="background:#f2f2f4;border-radius:12px;padding:10px;max-height:50vh;overflow:auto" id="prevEnt">${html}</div>`, {
+function entregaPorEmail(v0, clienteId) {
+  const c = porId('clientes', v0 ? v0.clienteId : clienteId);
+  const todas = S.vendas.filter(v => v.clienteId === c?.id).sort((a, b) => (a.dataVenda || '').localeCompare(b.dataVenda || ''));
+  const comLink = todas.filter(v => v.link);
+  if (!comLink.length) { toast('Cole primeiro o link do sistema em cada venda (Editar venda)', 'erro'); return; }
+  let sel = comLink.map(v => v.id);
+  const escolhidas = () => comLink.filter(v => sel.includes(v.id));
+  const assunto = () => escolhidas().length > 1 ? `Seus ${escolhidas().length} sistemas estão prontos para instalar 📲` : `Seu ${nomeSis(escolhidas()[0])} está pronto para instalar 📲`;
+  const plano = () => `Olá, ${primeiroNome(c?.responsavel || c?.nome)}!\n\n${escolhidas().length > 1 ? 'Seus sistemas estão prontos. Para instalar cada app, abra:' : 'Seu sistema está pronto. Para instalar o app, abra:'}\n\n` + escolhidas().map(v => `• ${nomeSis(v)}\n${linkInstalar(v)}${v.loginUsuario ? `\nUsuário: ${v.loginUsuario} · Senha: ${v.loginSenha || ''}` : ''}`).join('\n\n') + `\n\n${S.config.suporteTel ? 'Suporte (WhatsApp): ' + fmtTel(S.config.suporteTel) + '\n' : ''}WC Desenvolvimento de Software`;
+  modal('📧 Entrega por e-mail', `<p class="hint">Marque os sistemas que vão neste e-mail. Depois toque em <b>📋 Copiar e-mail</b>, abra o Gmail e <b>cole</b> no corpo: cada sistema vai com o seu botão “Instalar”, sem aparecer o link.</p>
+    <div class="checks" id="selEnt">${todas.map(v => `<label style="${v.link ? '' : 'opacity:.55'}"><input type="checkbox" value="${v.id}"${v.link ? ' checked' : ' disabled'}> ${h(nomeSis(v))}${v.link ? '' : ' <small class="neg">(sem link — Editar venda)</small>'}</label>`).join('')}</div>
+    <p>Para: <b>${c?.email ? h(c.email) : '<span class="neg">cliente sem e-mail</span>'}</b> · Assunto: <b id="assEnt"></b></p><div style="background:#f2f2f4;border-radius:12px;padding:10px;max-height:46vh;overflow:auto" id="prevEnt"></div>`, {
     largo: true,
+    onMount: el => {
+      const des = () => { $('#assEnt', el).textContent = escolhidas().length ? assunto() : '—'; $('#prevEnt', el).innerHTML = escolhidas().length ? emailEntregaHTML(escolhidas(), c) : '<p class="mut" style="padding:10px">Marque pelo menos um sistema.</p>'; };
+      $$('#selEnt input', el).forEach(cb => cb.onchange = () => { sel = $$('#selEnt input:checked', el).map(x => x.value); des(); });
+      des();
+    },
     botoes: [
       { texto: '📋 Copiar e-mail', classe: 'p', manter: true, acao: async () => {
-        try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plano], { type: 'text/plain' }) })]); toast('E-mail copiado! Cole no Gmail.', 'ok'); }
+        if (!escolhidas().length) { toast('Marque pelo menos um sistema', 'erro'); return; }
+        const html = emailEntregaHTML(escolhidas(), c);
+        try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plano()], { type: 'text/plain' }) })]); toast('E-mail copiado! Cole no Gmail.', 'ok'); }
         catch (e) { const r = document.createRange(); r.selectNodeContents($('#prevEnt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); toast('E-mail copiado! Cole no Gmail.', 'ok'); }
+        escolhidas().forEach(v => upsert('interacoes', { clienteId: c.id, texto: `${nomeSis(v)} entregue por e-mail` }));
       } },
-      { texto: 'Abrir Gmail', manter: true, acao: () => window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(c?.email || '')}&su=${encodeURIComponent(assunto)}`, '_blank') },
-      { texto: '📧 E-mail simples (com link)', manter: true, acao: () => { location.href = `mailto:${c?.email || ''}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(plano)}`; } }
+      { texto: 'Abrir Gmail', manter: true, acao: () => window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(c?.email || '')}&su=${encodeURIComponent(assunto())}`, '_blank') },
+      { texto: '💬 WhatsApp', classe: 'wa', manter: true, acao: () => escolhidas().length && abrirWa(c?.telefone, plano()) },
+      { texto: '📧 E-mail simples (com links)', manter: true, acao: () => { location.href = `mailto:${c?.email || ''}?subject=${encodeURIComponent(assunto())}&body=${encodeURIComponent(plano())}`; } }
     ]
   });
 }
