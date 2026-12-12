@@ -226,7 +226,7 @@ const MSG_PADRAO = {
   video: 'Oi, {primeiroNome}! Conforme conversamos, segue o vídeo do sistema para {nichoTexto}. São 2 minutos. Amanhã te chamo para saber o que achou e, se fizer sentido, marcamos 20 minutos para eu te mostrar com o nome da {empresa}. 👍',
   retorno: 'Oi, {primeiroNome}! Conseguiu ver o vídeo? Tenho horário hoje às [hora] ou amanhã às [hora] para te mostrar com o nome da {empresa}. Qual fica melhor?',
   reuniao: 'Combinado, {primeiroNome}! Nossa reunião fica para [dia] às [hora], por videochamada. Vou te mostrar o sistema já com o nome da {empresa}. Até lá!',
-  proposta: '{primeiroNome}, obrigado pela conversa! Segue o resumo:\n✅ {sistema} personalizado com a logo da {empresa}\n✅ Instalação no celular e no computador + treinamento\n✅ 90 dias de garantia\n💰 {valor} em até 12x no cartão ou {valorPix} no Pix\n{linkPagamento}{pix}\nAssim que confirmar, te mando o contrato para assinar e entrego em até 2 dias úteis.',
+  proposta: '{primeiroNome}, obrigado pela conversa! Segue o resumo:\n✅ {sistema} personalizado com a logo da {empresa}\n✅ Instalação no celular e no computador + treinamento\n✅ 90 dias de garantia\n💰 {valor} em até 12x no cartão ou {valorPix} no Pix\n{linkPagamento}{pix}\nVou te mandar o pedido com o Termo de Uso. Assim que o pagamento for confirmado (ele vale como aceite dos termos), entrego em até 2 dias úteis.',
   entrega: 'Pronto, {primeiroNome}! O sistema da {empresa} está no ar: {link}\nVamos fazer agora o treinamento rápido? Te mostro como instalar como aplicativo, criar o seu PIN e fazer o backup.',
   posvenda: 'Oi, {primeiroNome}! Tudo certo com o sistema? Já fez o primeiro backup? Se estiver gostando, conhece algum colega que também precisa se organizar? Para cada indicação que fechar, te dou 1 mês de suporte grátis. 😊',
   cobranca: 'Olá, {primeiroNome}! Tudo bem? Passando para lembrar do pagamento de {valor} referente ao {sistema}.{pix}\nQualquer dúvida estou à disposição.'
@@ -575,24 +575,25 @@ function registrarPagamento(v) {
 }
 function detalheVenda(id) {
   const v = porId('vendas', id); if (!v) return; const c = porId('clientes', v.clienteId);
-  modal(`💼 ${c?.nome || 'Venda'}`, `<div class="row">${chipStatus(v.pagamento, { 'Pago': 'vd', 'Pendente': 'am' })}${chipStatus('Contrato: ' + v.contrato, { 'Contrato: Assinado': 'vd', 'Contrato: Enviado': 'az', 'Contrato: Rascunho': 'cz' })}${chipStatus(v.impl, { 'Treinado': 'vd', 'Publicado': 'az', 'Sistema gerado': 'rx', 'Aguardando': 'cz' })}${v.statusLic === 'bloqueado' ? '<span class="chip vm">🔒 bloqueado</span>' : '<span class="chip vd">licença ativa</span>'}</div>
+  modal(`💼 ${c?.nome || 'Venda'}`, `<div class="row">${chipStatus(v.pagamento, { 'Pago': 'vd', 'Pendente': 'am' })}${usaTermo() ? chipStatus(ST_TERMO[v.contrato] || 'Termo: pendente', { 'Termo: aceito': 'vd', 'Termo: enviado': 'az', 'Termo: pendente': 'cz' }) : chipStatus('Contrato: ' + v.contrato, { 'Contrato: Assinado': 'vd', 'Contrato: Enviado': 'az', 'Contrato: Rascunho': 'cz' })}${chipStatus(v.impl, { 'Treinado': 'vd', 'Publicado': 'az', 'Sistema gerado': 'rx', 'Aguardando': 'cz' })}${v.statusLic === 'bloqueado' ? '<span class="chip vm">🔒 bloqueado</span>' : '<span class="chip vd">licença ativa</span>'}</div>
     <dl class="kv" style="margin-top:10px"><dt>Sistema</dt><dd>${h(NICHOS_V[v.nicho])}</dd><dt>Valor</dt><dd><b>${money(valorVenda(v))}</b> · ${h(v.forma)}${v.forma === 'Cartão' ? ` em ${v.parcelas}x` : ''}</dd><dt>Vendido como</dt><dd>${v.prestador === 'PJ' ? 'Empresa (WC)' : 'Pessoa física'}${v.prestador !== 'PJ' ? ' · ' + h(v.docFiscal) : ''}</dd><dt>Licença</dt><dd><code>${h(v.codigo)}</code></dd>${v.link ? `<dt>Sistema</dt><dd><a href="${h(v.link)}" target="_blank">${h(v.link)}</a></dd>` : ''}${NICHOS_LOGIN.includes(v.nicho) ? `<dt>Login</dt><dd>${v.loginUsuario ? `usuário <b>${h(v.loginUsuario)}</b> · senha inicial <b>${h(v.loginSenha)}</b>` : '<span class="neg">não definido (edite a venda)</span>'}</dd>` : ''}${v.suporte ? `<dt>Suporte</dt><dd>${money(v.suporteValor)}/mês · dia ${h(v.suporteDia)}</dd>` : ''}${v.obs ? `<dt>Obs.</dt><dd>${h(v.obs)}</dd>` : ''}</dl>
     <div class="sep"></div><div class="grid g2">
-      <button class="btn" data-a="contrato">📄 Contrato</button><button class="btn wa" data-a="proposta">💬 Proposta</button>
+      ${usaTermo() ? '<button class="btn" data-a="termo">📜 Termo de uso</button>' : '<button class="btn" data-a="contrato">📄 Contrato</button>'}<button class="btn wa" data-a="proposta">💬 Proposta</button>
       <button class="btn" data-a="gerar">⚙️ Gerar sistema do cliente</button><button class="btn wa" data-a="entrega">💬 Mensagem de entrega</button><button class="btn" data-a="entregaEmail">📧 Entrega por e-mail</button>
       ${v.pagamento !== 'Pago' ? '<button class="btn ok" data-a="pago">💵 Marcar como pago</button><button class="btn wa" data-a="cobrar">💬 Cobrar</button>' : ''}
-      <button class="btn ${v.statusLic === 'bloqueado' ? 'ok' : 'err'}" data-a="lic">${v.statusLic === 'bloqueado' ? '🔓 Desbloquear licença' : '🔒 Bloquear licença'}</button><button class="btn" data-a="contratoOk">✍️ Contrato assinado</button>
+      <button class="btn ${v.statusLic === 'bloqueado' ? 'ok' : 'err'}" data-a="lic">${v.statusLic === 'bloqueado' ? '🔓 Desbloquear licença' : '🔒 Bloquear licença'}</button>${usaTermo() ? '' : '<button class="btn" data-a="contratoOk">✍️ Contrato assinado</button>'}
       ${NICHOS_LOGIN.includes(v.nicho) ? '<button class="btn wa" data-a="reset">🔑 Link para redefinir senha</button>' : ''}
     </div>`, {
     largo: true,
     onMount: (el, fechar) => $$('[data-a]', el).forEach(b => b.onclick = async () => {
       const a = b.dataset.a;
       if (a === 'contrato') { fechar(); abrirContrato(v); }
+      if (a === 'termo') abrirTermo(ctxTermoVenda(v), () => { if (v.contrato === 'Rascunho') { v.contrato = 'Enviado'; upsert('vendas', v); } });
       if (a === 'proposta') { abrirWa(c?.telefone, msgCliente('proposta', c, v)); if (c && c.etapa !== 'Fechado') {} if (v.contrato === 'Rascunho') { v.contrato = 'Enviado'; upsert('vendas', v); } }
       if (a === 'entrega') abrirWa(c?.telefone, msgCliente('entrega', c, v));
       if (a === 'entregaEmail') entregaPorEmail(v);
       if (a === 'cobrar') abrirWa(c?.telefone, msgCliente('cobranca', c, v));
-      if (a === 'pago') { v.pagamento = 'Pago'; v.dataPagamento = v.dataPagamento || hojeISO(); upsert('vendas', v); registrarPagamento(v); toast('Pagamento lançado no caixa ✔', 'ok'); fechar(); render(); detalheVenda(v.id); }
+      if (a === 'pago') { if (usaTermo()) v.contrato = 'Assinado'; v.pagamento = 'Pago'; v.dataPagamento = v.dataPagamento || hojeISO(); upsert('vendas', v); registrarPagamento(v); toast('Pagamento lançado no caixa ✔', 'ok'); fechar(); render(); detalheVenda(v.id); }
       if (a === 'contratoOk') { v.contrato = 'Assinado'; upsert('vendas', v); fechar(); detalheVenda(v.id); }
       if (a === 'lic') {
         if (v.statusLic === 'bloqueado') { v.statusLic = 'ativo'; v.msgBloqueio = ''; upsert('vendas', v); fechar(); avisoStatus(); return; }
@@ -760,6 +761,7 @@ APP.registrar = () => {
         <div class="grid g3">${campo('Multa por compartilhar (vezes o valor)', 'multa', cf.multa)}${campo('Prazo de implantação (dias úteis)', 'prazoDias', cf.prazoDias)}${campo('Garantia (dias)', 'garantiaDias', cf.garantiaDias)}</div>
         <p class="hint">Preços</p><div class="grid g3">${campo('Oficina', 'precoOficina', cf.precoOficina)}${campo('Assistência', 'precoAssistencia', cf.precoAssistencia)}${campo('Barbearia', 'precoBarbearia', cf.precoBarbearia)}</div><div class="grid g3">${campo('Lanchonete', 'precoLanchonete', cf.precoLanchonete)}${campo('Suporte mensal', 'precoSuporte', cf.precoSuporte)}${campo('Desconto no Pix (R$)', 'descontoPix', cf.descontoPix)}</div>
         </form><button class="btn p" id="sd">Salvar</button></div>
+      ${cardConfigTermo(cf)}
       ${cardConfigOrcamento(cf)}
       <div class="card"><h3>🔑 Chave de licenças</h3><p class="hint">Carregue o arquivo <code>chave-privada-NAO-COMPARTILHE.pem</code> do seu kit. Ela fica só neste aparelho e <b>não vai no backup</b>. Sem ela o CRM não gera sistemas.</p>
         <p>${localStorage.getItem(CHAVE_KEY) ? '<span class="chip vd">✓ chave carregada</span>' : '<span class="chip vm">chave não carregada</span>'}</p><div class="row"><button class="btn" id="ck">📂 Carregar chave (.pem)</button>${localStorage.getItem(CHAVE_KEY) ? '<button class="btn err sm" id="rk">Remover deste aparelho</button>' : ''}<input type="file" id="ckf" accept=".pem,.txt" hidden></div></div>
@@ -768,7 +770,7 @@ APP.registrar = () => {
       <div class="card"><h3>🧾 Funções de cada sistema (entram no contrato)</h3>${Object.keys(NICHOS_V).map(n => `<label class="f"><span>${NICHOS_V[n]}</span><textarea class="i" data-fn="${n}">${h(cf['funcoes_' + n] || FUNCOES_PADRAO[n])}</textarea></label>`).join('')}<button class="btn p" id="sf">Salvar funções</button></div>
       <div class="card"><h3>💬 Mensagens prontas</h3><p class="hint">Use {primeiroNome}, {empresa}, {sistema}, {valor}, {valorPix}, {link}, {nichoTexto}, {dor}.</p>${Object.entries({ prospeccao: 'Primeiro contato', video: 'Envio do vídeo', retorno: 'Retorno', reuniao: 'Confirmar reunião', proposta: 'Proposta', entrega: 'Entrega', posvenda: 'Pós-venda', cobranca: 'Cobrança' }).map(([k, n]) => `<label class="f"><span>${n}</span><textarea class="i" data-ms="${k}">${h(cf['msg_' + k] || MSG_PADRAO[k])}</textarea></label>`).join('')}<button class="btn p" id="sm">Salvar mensagens</button></div>`;
       $('#sd').onclick = () => { Object.assign(S.config, lerForm($('#fd'))); salvar(); toast('Dados salvos', 'ok'); };
-      ligarConfigOrcamento(el);
+      ligarConfigOrcamento(el); ligarConfigTermo(el);
       $('#sf').onclick = () => { $$('[data-fn]', el).forEach(t => S.config['funcoes_' + t.dataset.fn] = t.value); salvar(); toast('Funções salvas', 'ok'); };
       $('#sm').onclick = () => { $$('[data-ms]', el).forEach(t => S.config['msg_' + t.dataset.ms] = t.value); salvar(); toast('Mensagens salvas', 'ok'); };
       $('#ck').onclick = () => $('#ckf').click();
@@ -832,7 +834,7 @@ function garantirCatalogo() {
   if (!S.produtos.length) {
     const idObs = t => (S.observacoes.find(o => o.titulo === t) || {}).id;
     const obsSis = ['Implantação', 'Sem mensalidade', 'Personalizações', 'Dados e backup', 'Licença de uso'].map(idObs).filter(Boolean);
-    Object.entries(NICHOS_V).forEach(([n, nome]) => S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome, nicho: n, descricao: S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '', preco: precoNicho(n), descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: obsSis }));
+    Object.entries(NICHOS_V).forEach(([n, nome]) => S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome, nicho: n, descricao: S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '', preco: precoNicho(n), descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: obsSis, funcoes: listaFuncoes(S.config['funcoes_' + n] || FUNCOES_PADRAO[n] || '').join('\n') }));
     S.produtos.push({ id: uid(), criado: agora(), atualizado: agora(), nome: 'Personalização', nicho: '', descricao: 'Alteração ou função nova no sistema, sob medida.', preco: 50, descTipo: 'R$', descValor: 0, descAte: '', ativo: true, obsIds: [] });
   }
   salvar();
@@ -880,7 +882,8 @@ function formProduto(p) {
   const novo = !p; p = p ? Object.assign({}, p) : { ativo: true, descTipo: 'R$', obsIds: [] };
   modal(novo ? '📦 Novo produto' : 'Editar produto', `<form id="fpr">
     ${campo('Nome do produto *', 'nome', p.nome || '')}
-    ${campo('Descrição (vai no orçamento)', 'descricao', p.descricao || '', 'textarea')}
+    ${campo('Descrição curta (vai no orçamento)', 'descricao', p.descricao || '', 'textarea')}
+    ${campo('Funcionalidades (vão no termo de uso) — uma por linha', 'funcoes', p.funcoes || (p.nicho && FUNCOES_PADRAO[p.nicho] ? listaFuncoes(FUNCOES_PADRAO[p.nicho]).join('\n') : ''), 'textarea', 'style="min-height:130px" placeholder="Cadastro de clientes\nOrçamentos pelo WhatsApp\nBackup e importação"')}
     <div class="grid g2">${campo('Preço (R$)', 'preco', p.preco ? dec(p.preco) : '', 'text', 'inputmode="decimal"')}${selectCampo('Tipo (sistema gera licença ao vender)', 'nicho', [['', 'Serviço / avulso (não é sistema)'], ...Object.entries(NICHOS_V), ['__novo', '➕ Criar novo tipo de sistema…']], p.nicho || '')}</div>
     <p class="hint" style="margin:4px 0 6px"><b>Desconto vigente</b> (entra sozinho no orçamento enquanto valer)</p>
     <div class="grid g3">${selectCampo('Tipo', 'descTipo', [['R$', 'Valor (R$)'], ['%', 'Porcentagem (%)']], p.descTipo || 'R$')}${campo('Desconto', 'descValor', p.descValor ? String(p.descValor).replace('.', ',') : '', 'text', 'inputmode="decimal" data-m="decimal"')}${campo('Válido até (opcional)', 'descAte', p.descAte || '', 'date')}</div>
@@ -889,7 +892,7 @@ function formProduto(p) {
     <label class="row" style="margin:12px 0 0"><input type="checkbox" name="ativo"${p.ativo !== false ? ' checked' : ''}> Produto ativo (aparece para montar orçamentos)</label></form>`, {
     largo: true,
     onMount: el => { const sel = $('[name=nicho]', el); let ant = sel.value; sel.onchange = () => { if (sel.value !== '__novo') { ant = sel.value; return; } novoTipoSistema(id => { if (id) { if (![...sel.options].some(o => o.value === id)) sel.add(new Option(NICHOS_V[id], id), sel.options[sel.options.length - 1]); sel.value = id; ant = id; } else sel.value = ant; }); }; },
-    botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir este produto? Orçamentos já feitos não mudam.', () => { remover('produtos', p.id); render(); }) }]), { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
+    botoes: [...(novo ? [] : [{ texto: '🗑️', classe: 'err', acao: () => confirmar('Excluir este produto? Orçamentos já feitos não mudam.', () => { remover('produtos', p.id); render(); }) }]), { texto: '📜 Ver termo', manter: true, acao: async () => { const d = lerForm($('#fpr')); const ctx = { clienteId: (S.clientes[0] || {}).id, modelo: S.config.prestadorPadrao || 'PF', sistemas: [{ nome: d.nome || 'Produto', funcoes: listaFuncoes(d.funcoes || d.descricao) }], pedido: 'nº 0000', valor: num(d.preco) }; baixar(await pdfTermo(ctx), nomePdfTermo(ctx)); } }, { texto: 'Cancelar' }, { texto: '💾 Salvar', classe: 'p', acao: () => {
       const d = lerForm($('#fpr')); if (!d.nome) { toast('Informe o nome', 'erro'); return false; }
       if (d.nicho === '__novo') d.nicho = '';
       d.preco = num(d.preco); d.descValor = num(String(d.descValor || '').replace(',', '.')); d.obsIds = d.obsIds || [];
@@ -1056,10 +1059,10 @@ async function desenharOrcamento(o) {
   if (pedido) {
     y += 6;
     if (['Aprovado', 'Finalizado'].includes(o.status)) {
-      const msg = `✔ Pedido aprovado pelo cliente em ${fmtData(o.aprovadoEm)}${o.aprovacaoNota ? ' — ' + o.aprovacaoNota : ''}`;
+      const msg = `✔ Pedido confirmado em ${fmtData(o.aprovadoEm)}${o.aprovacaoNota ? ' — ' + o.aprovacaoNota : ''}`;
       x.font = `700 22px ${F}`; const ls = quebrarTexto(x, msg, W - 2 * M - 60); rr(M, y, W - 2 * M, ls.length * 32 + 36, 14, '#e6f6ea'); ls.forEach((l, i) => txt(l, M + 30, y + 18 + i * 32, 22, 700, '#2b8a3e')); y += ls.length * 32 + 60;
     } else {
-      const msg = 'Para confirmar este pedido, basta responder o e-mail com: DE ACORDO. Após a confirmação, enviamos o link de pagamento e iniciamos a implantação.';
+      const msg = usaTermo() ? 'Ao efetuar o pagamento, o Cliente confirma este pedido e declara que leu e concorda com o Termo de Uso enviado junto.' : 'Para confirmar este pedido, basta responder o e-mail com: DE ACORDO. Após a confirmação, enviamos o link de pagamento e iniciamos a implantação.';
       x.font = `600 21px ${F}`; const ls = quebrarTexto(x, msg, W - 2 * M - 60); rr(M, y, W - 2 * M, ls.length * 30 + 36, 14, '#fff4e0'); ls.forEach((l, i) => txt(l, M + 30, y + 18 + i * 30, 21, 600, '#8a4b00')); y += ls.length * 30 + 60;
     }
   }
@@ -1074,7 +1077,9 @@ async function desenharOrcamento(o) {
 }
 function nomePdfOrc(o) { const c = porId('clientes', o.clienteId); return `${o.numeroPedido ? 'Pedido-' + pad4(o.numeroPedido) : 'Orcamento-' + pad4(o.numero)}-${slug(c?.nome)}.pdf`; }
 async function pdfOrc(o) { toast('Gerando PDF…'); return pdfDeCanvas(await desenharOrcamento(o)); }
+async function arquivosOrc(o) { const a = [{ blob: await pdfOrc(o), nome: nomePdfOrc(o) }]; if (o.numeroPedido && usaTermo()) { const ctx = ctxTermoPedido(o); a.push({ blob: await pdfTermo(ctx), nome: nomePdfTermo(ctx) }); } return a; }
 async function compartilharPdfOrc(o, texto) {
+  if (o.numeroPedido && usaTermo()) return compartilharArquivos(await arquivosOrc(o), texto, numDoc(o));
   const blob = await pdfOrc(o); const nome = nomePdfOrc(o);
   try { const f = new File([blob], nome, { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: texto, title: numDoc(o) }); return true; } }
   catch (e) { if (e.name === 'AbortError') return true; }
@@ -1088,21 +1093,21 @@ function textoEmailOrc(o) {
   const c = porId('clientes', o.clienteId); const em = emissor(o.modelo); const pedido = !!o.numeroPedido;
   const assunto = pedido ? `${numDoc(o)} — para sua confirmação` : `${numDoc(o)} — ${(o.itens[0] || {}).nome || 'proposta'}`;
   const corpo = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}!\n\n` +
-    (pedido ? `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo), conforme combinamos:\n\n` : `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo), válido até ${fmtData(validadeOrc(o))}:\n\n`) +
+    (pedido ? `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo${usaTermo() ? ', junto com o Termo de Uso' : ''}), conforme combinamos:\n\n` : `Segue o ${numDoc(o).toLowerCase()} (PDF em anexo), válido até ${fmtData(validadeOrc(o))}:\n\n`) +
     resumoItensTxt(o) +
-    (pedido ? `\n\n👉 Para confirmar o pedido, basta responder este e-mail com: DE ACORDO\n\nAssim que recebermos sua confirmação, enviamos o link de pagamento e começamos a implantação.` : `\n\nSe estiver de acordo, me avise que eu envio o pedido para confirmação.`) +
+    (pedido ? (usaTermo() ? `\n\nTambém segue o Termo de Uso, com tudo o que está incluso no sistema.\n\n👉 O pagamento confirma o pedido e o aceite do Termo de Uso. Assim que o pagamento for confirmado, entregamos o sistema em até ${S.config.prazoDias || '2 (dois)'} dias úteis.` : `\n\n👉 Para confirmar o pedido, basta responder este e-mail com: DE ACORDO\n\nAssim que recebermos sua confirmação, enviamos o link de pagamento e começamos a implantação.`) : `\n\nSe estiver de acordo, me avise que eu envio o pedido para confirmação.`) +
     `\n\nQualquer dúvida, fico à disposição.\n\n${em.nome}\n${S.config.suporteTel ? 'WhatsApp: ' + fmtTel(S.config.suporteTel) : ''}${o.modelo === 'PJ' ? '\nWC Desenvolvimento de Software' : ''}`;
   return { para: c?.email || '', assunto, corpo };
 }
 function enviarEmailOrc(o) {
   const e = textoEmailOrc(o);
   modal('📧 Enviar ' + (o.numeroPedido ? 'pedido' : 'orçamento') + ' por e-mail', `<p>Para: <b>${e.para ? h(e.para) : '<span class="neg">cliente sem e-mail cadastrado</span>'}</b><br>Assunto: <b>${h(e.assunto)}</b></p>
-    <ol style="padding-left:20px;line-height:1.6"><li><b>No celular:</b> toque em <b>📤 Compartilhar PDF</b> e escolha o Gmail. O PDF já vai anexado; depois use <b>📋 Copiar texto</b> e cole no corpo.</li><li><b>No computador:</b> toque em <b>⬇️ Baixar PDF</b>, depois em <b>📧 Abrir e-mail</b> (o texto já vai pronto) e anexe o PDF.</li></ol>
+    <ol style="padding-left:20px;line-height:1.6"><li><b>No celular:</b> toque em <b>📤 Compartilhar</b> e escolha o Gmail. ${o.numeroPedido && usaTermo() ? 'O pedido e o termo de uso já vão anexados' : 'O PDF já vai anexado'}; depois use <b>📋 Copiar texto</b> e cole no corpo.</li><li><b>No computador:</b> toque em <b>⬇️ Baixar</b>, depois em <b>📧 Abrir e-mail</b> (o texto já vai pronto) e anexe ${o.numeroPedido && usaTermo() ? 'os 2 PDFs' : 'o PDF'}.</li></ol>
     <textarea class="i" readonly style="height:170px;font-size:13px">${h(e.corpo)}</textarea>`, {
     largo: true,
     botoes: [
-      { texto: '⬇️ Baixar PDF', manter: true, acao: async () => baixar(await pdfOrc(o), nomePdfOrc(o)) },
-      { texto: '📤 Compartilhar PDF', manter: true, acao: () => compartilharPdfOrc(o, e.corpo) },
+      { texto: o.numeroPedido && usaTermo() ? '⬇️ Baixar pedido + termo' : '⬇️ Baixar PDF', manter: true, acao: async () => (await arquivosOrc(o)).forEach((a, i) => setTimeout(() => baixar(a.blob, a.nome), i * 600)) },
+      { texto: o.numeroPedido && usaTermo() ? '📤 Compartilhar PDFs' : '📤 Compartilhar PDF', manter: true, acao: () => compartilharPdfOrc(o, e.corpo) },
       { texto: '📋 Copiar texto', manter: true, acao: () => navigator.clipboard?.writeText(e.corpo).then(() => toast('Texto copiado', 'ok')) },
       { texto: 'Gmail', manter: true, acao: () => window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(e.para)}&su=${encodeURIComponent(e.assunto)}&body=${encodeURIComponent(e.corpo)}`, '_blank') },
       { texto: '📧 Abrir e-mail', classe: 'p', manter: true, acao: () => { location.href = `mailto:${e.para}?subject=${encodeURIComponent(e.assunto)}&body=${encodeURIComponent(e.corpo)}`; } }
@@ -1111,14 +1116,14 @@ function enviarEmailOrc(o) {
 }
 async function enviarWhatsOrc(o) {
   const c = porId('clientes', o.clienteId); const em = emissor(o.modelo);
-  const texto = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}! Segue o ${numDoc(o).toLowerCase()} em PDF.\n\n${resumoItensTxt(o)}${o.numeroPedido ? '\n\nPara confirmar, me responda com: DE ACORDO 👍' : ''}\n\n${em.nome}`;
+  const texto = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}! Segue o ${numDoc(o).toLowerCase()} em PDF.\n\n${resumoItensTxt(o)}${o.numeroPedido ? (usaTermo() ? '\n\nSegue também o Termo de Uso. O pagamento confirma o pedido e o aceite dos termos 👍' : '\n\nPara confirmar, me responda com: DE ACORDO 👍') : ''}\n\n${em.nome}`;
   const foi = await compartilharPdfOrc(o, texto);
-  if (!foi) modal('📄 PDF pronto', `<p>O PDF <b>${h(nomePdfOrc(o))}</b> foi baixado.</p><p>Vou abrir o WhatsApp com a mensagem pronta. É só <b>anexar o PDF</b> (📎 → Documento) e enviar.</p>`, { botoes: [{ texto: 'Fechar' }, { texto: '💬 Abrir WhatsApp', classe: 'wa', acao: () => abrirWa(c?.telefone, texto) }] });
+  if (!foi) modal('📄 PDF pronto', `<p>${o.numeroPedido && usaTermo() ? 'O pedido e o termo de uso foram baixados.' : `O PDF <b>${h(nomePdfOrc(o))}</b> foi baixado.`}</p><p>Vou abrir o WhatsApp com a mensagem pronta. É só <b>anexar ${o.numeroPedido && usaTermo() ? 'os PDFs' : 'o PDF'}</b> (📎 → Documento) e enviar.</p>`, { botoes: [{ texto: 'Fechar' }, { texto: '💬 Abrir WhatsApp', classe: 'wa', acao: () => abrirWa(c?.telefone, texto) }] });
 }
 
 /* ---------- fluxo: pedido → aprovação → venda ---------- */
 function transformarEmPedido(o) {
-  confirmar(`Transformar o ${numDoc(o).toLowerCase()} em <b>pedido</b>? Ele ganha número de pedido e fica aguardando o cliente responder <b>DE ACORDO</b>.`, () => {
+  confirmar(`Transformar o ${numDoc(o).toLowerCase()} em <b>pedido</b>? Ele ganha número de pedido e fica aguardando ${usaTermo() ? 'o <b>pagamento</b> (que confirma o aceite do termo de uso)' : 'o cliente responder <b>DE ACORDO</b>'}.`, () => {
     o.numeroPedido = proxSeq('pedidos'); o.status = 'Pedido enviado'; o.pedidoEm = agora();
     upsert('orcamentos', o); upsert('interacoes', { clienteId: o.clienteId, texto: `${numDoc(o)} gerado a partir do orçamento nº ${pad4(o.numero)} (${money(totOrc(o).total)})` });
     render(); detalheOrcamento(o.id); enviarEmailOrc(o);
@@ -1141,7 +1146,7 @@ function marcarRecusado(o) {
 function finalizarVendaOrc(o) {
   const c = porId('clientes', o.clienteId); const t = totOrc(o);
   modal('🏁 Finalizar venda', `<p>Vai criar a venda de <b>${h(c?.nome || '')}</b> no valor de <b>${money(t.total)}</b>, como <b>${o.modelo === 'PJ' ? 'empresa' : 'pessoa física'}</b>. Cada sistema do pedido vira uma venda com sua licença.</p>
-    <form id="ff"><div class="grid g3">${selectCampo('Forma', 'forma', ['Pix', 'Cartão', 'Boleto', 'Dinheiro'])}${campo('Parcelas (cartão)', 'parcelas', 10, 'text', 'inputmode="numeric"')}${selectCampo('Pagamento', 'pagamento', ['Pendente', 'Pago'])}</div>${campo('Data do pagamento', 'dataPagamento', hojeISO(), 'date')}</form>`, {
+    <form id="ff"><div class="grid g3">${selectCampo('Forma', 'forma', ['Pix', 'Cartão', 'Boleto', 'Dinheiro'])}${campo('Parcelas (cartão)', 'parcelas', 10, 'text', 'inputmode="numeric"')}${selectCampo('Pagamento', 'pagamento', usaTermo() ? ['Pago', 'Pendente'] : ['Pendente', 'Pago'])}</div>${campo('Data do pagamento', 'dataPagamento', hojeISO(), 'date')}${usaTermo() ? '<p class="hint">O pagamento confirma o aceite do pedido e do Termo de Uso.</p>' : ''}</form>`, {
     botoes: [{ texto: 'Cancelar' }, { texto: '🏁 Finalizar', classe: 'ok', acao: () => {
       const d = lerForm($('#ff'));
       const its = (o.itens || []).map(i => ({ i, bruto: num(i.qtd) * num(i.preco), liq: num(i.qtd) * (num(i.preco) - num(i.desc)), nicho: i.nicho || porId('produtos', i.produtoId)?.nicho || '' }));
@@ -1153,10 +1158,11 @@ function finalizarVendaOrc(o) {
       grupos.forEach((g, k) => {
         const bruto = g.itens.reduce((s, x) => s + x.bruto, 0), liq = g.itens.reduce((s, x) => s + x.liq, 0);
         const parteExtra = Math.round(t.extra * liq / totLiq * 100) / 100;
-        const v = upsert('vendas', { clienteId: o.clienteId, nicho: g.nicho, dataVenda: hojeISO(), valor: bruto, desconto: Math.round((bruto - liq + parteExtra) * 100) / 100, forma: d.forma, parcelas: parseInt(d.parcelas) || 1, dataPagamento: d.dataPagamento, prestador: o.modelo, docFiscal: 'RPA', pagamento: d.pagamento, contrato: 'Rascunho', impl: g.nicho ? 'Aguardando' : 'Treinado', statusLic: 'ativo', suporteValor: num(S.config.precoSuporte), suporteDia: 10, codigo: g.nicho ? codigoLic(g.nicho) : '', orcamentoId: o.id, obs: `${numDoc(o)}: ${g.itens.map(x => x.i.nome).join(', ')}` });
+        const v = upsert('vendas', { clienteId: o.clienteId, nicho: g.nicho, dataVenda: hojeISO(), valor: bruto, desconto: Math.round((bruto - liq + parteExtra) * 100) / 100, forma: d.forma, parcelas: parseInt(d.parcelas) || 1, dataPagamento: d.dataPagamento, prestador: o.modelo, docFiscal: 'RPA', pagamento: d.pagamento, contrato: usaTermo() ? (d.pagamento === 'Pago' ? 'Assinado' : 'Enviado') : 'Rascunho', impl: g.nicho ? 'Aguardando' : 'Treinado', statusLic: 'ativo', suporteValor: num(S.config.precoSuporte), suporteDia: 10, codigo: g.nicho ? codigoLic(g.nicho) : '', orcamentoId: o.id, obs: `${numDoc(o)}: ${g.itens.map(x => x.i.nome).join(', ')}` });
         if (d.pagamento === 'Pago') registrarPagamento(v);
         ids.push(v.id);
       });
+      if (!o.aprovadoEm) { o.aprovadoEm = d.dataPagamento || hojeISO(); o.aprovacaoNota = d.pagamento === 'Pago' ? 'aceite do pedido e do termo de uso pelo pagamento' : 'venda finalizada (pagamento pendente)'; }
       o.status = 'Finalizado'; o.finalizadoEm = agora(); o.vendaIds = ids; upsert('orcamentos', o);
       if (c && c.etapa !== 'Implantado' && c.etapa !== 'Pós-venda') { if (!c.nicho && grupos[0].nicho) c.nicho = grupos[0].nicho; mudarEtapa(c, 'Fechado'); }
       render();
@@ -1180,7 +1186,8 @@ function detalheOrcamento(id) {
       <button class="btn" data-a="pdf">📄 Baixar PDF</button><button class="btn wa" data-a="wa">💬 Enviar no WhatsApp</button>
       <button class="btn" data-a="email">📧 Enviar por e-mail</button>
       ${st === 'Orçamento' ? '<button class="btn p" data-a="pedido">➡️ Transformar em pedido</button>' : ''}
-      ${st === 'Pedido enviado' ? '<button class="btn ok" data-a="aprovar">✅ Cliente respondeu DE ACORDO</button><button class="btn err" data-a="recusar">❌ Cliente recusou</button>' : ''}
+      ${st === 'Pedido enviado' ? (usaTermo() ? '<button class="btn ok" data-a="finalizar">💵 Cliente pagou — finalizar venda</button><button class="btn err" data-a="recusar">❌ Cliente desistiu</button>' : '<button class="btn ok" data-a="aprovar">✅ Cliente respondeu DE ACORDO</button><button class="btn err" data-a="recusar">❌ Cliente recusou</button>') : ''}
+      ${o.numeroPedido || usaTermo() ? '<button class="btn" data-a="termo">📜 Termo de uso</button>' : ''}
       ${st === 'Aprovado' ? '<button class="btn ok" data-a="finalizar">🏁 Finalizar venda</button>' : ''}
       ${st === 'Finalizado' ? (o.vendaIds || []).map((vid, i) => `<button class="btn p" data-vd="${vid}">💼 Abrir venda${(o.vendaIds || []).length > 1 ? ' ' + (i + 1) : ''}</button>`).join('') : ''}
       <button class="btn" data-a="dup">📑 Duplicar como novo orçamento</button>
@@ -1190,6 +1197,7 @@ function detalheOrcamento(id) {
       $$('[data-a]', el).forEach(b => b.onclick = async () => {
         const a = b.dataset.a;
         if (a === 'pdf') baixar(await pdfOrc(o), nomePdfOrc(o));
+        if (a === 'termo') abrirTermo(ctxTermoPedido(o));
         if (a === 'wa') enviarWhatsOrc(o);
         if (a === 'email') enviarEmailOrc(o);
         if (a === 'pedido') { fechar(); transformarEmPedido(o); }
@@ -1266,6 +1274,189 @@ function entregaPorEmail(v0, clienteId) {
   });
 }
 
+
+/* ===================== TERMO DE USO (substitui o contrato) ===================== */
+const TERMO_PADRAO = `TERMO DE USO E LICENÇA DE SOFTWARE
+
+Fornecedor: {{FORNECEDOR}} ({{DOC_FORNECEDOR}})
+Cliente: {{CLIENTE}} ({{DOC_CLIENTE}})
+Sistema(s): {{SISTEMAS}}
+Pedido: {{PEDIDO}} · Valor: {{VALOR}}
+
+1. Objeto
+Este termo define as regras de uso do(s) sistema(s) acima, licenciado(s) ao Cliente por prazo indeterminado, para uso no próprio negócio.
+
+2. Funcionalidades incluídas
+{{FUNCIONALIDADES}}
+
+3. Aceite
+Ao efetuar o pagamento do pedido, o Cliente declara que leu e concorda com este termo. Não é preciso assinar.
+
+4. Entrega e implantação
+O sistema é entregue em até {{PRAZO_DIAS}} dias úteis após a confirmação do pagamento, por um link para instalar no celular, tablet ou computador, com treinamento online incluso.
+
+5. Licença de uso
+A licença é pessoal e fica vinculada ao nome e ao documento do Cliente. Não é permitido copiar, revender, emprestar, repassar a terceiros ou modificar o sistema. O uso indevido pode levar à suspensão da licença.
+
+6. Dados, privacidade e backup
+Os dados lançados ficam guardados no aparelho do Cliente; o Fornecedor não tem acesso a eles. O sistema tem backup (exportação) e importação. Fazer backups regulares é responsabilidade do Cliente; o Fornecedor não responde por perda de dados causada por troca, formatação, defeito ou perda do aparelho sem backup.
+
+7. Internet
+O sistema funciona sem internet, mas precisa se conectar pelo menos uma vez a cada 20 dias para confirmar a licença.
+
+8. Garantia e suporte
+Garantia de {{GARANTIA_DIAS}} dias para correção de falhas, contados da entrega. Suporte pelo WhatsApp {{SUPORTE}}, em horário comercial. O plano de suporte mensal é opcional e contratado à parte.
+
+9. Alterações e personalizações
+Funções novas ou alterações pedidas depois da entrega são cobradas à parte, a partir de R$ 50,00 por personalização, mediante orçamento.
+
+10. Pagamento e suspensão
+O pagamento segue as condições do pedido. Em caso de atraso de parcelas ou mensalidades, a licença pode ser suspensa após aviso com 5 dias de antecedência. Mesmo com a licença suspensa, o Cliente continua podendo baixar o backup dos seus dados.
+
+11. Atualizações
+Melhorias podem ser liberadas sem custo, sem retirar funções incluídas neste termo.
+
+12. Direito de arrependimento
+Quando aplicável (art. 49 do Código de Defesa do Consumidor), o Cliente pode desistir em até 7 dias da entrega, com devolução do valor pago.
+
+13. Responsabilidade
+O sistema é uma ferramenta de organização. As informações lançadas e as decisões tomadas com base nelas são de responsabilidade do Cliente. A responsabilidade do Fornecedor fica limitada ao valor pago pela licença.
+
+14. Foro
+Fica eleito o foro da comarca de {{FORO}} para resolver qualquer questão deste termo.`;
+const usaTermo = () => (S.config.documentoVenda || 'termo') === 'termo';
+const ST_TERMO = { 'Rascunho': 'Termo: pendente', 'Enviado': 'Termo: enviado', 'Assinado': 'Termo: aceito' };
+
+// Funcionalidades de um produto ou de um tipo de sistema (uma por linha)
+function listaFuncoes(txt) { return String(txt || '').split(/\n|;/).map(s => s.trim().replace(/^[•\-–*]\s*/, '').replace(/\.$/, '')).filter(Boolean).map(s => s[0].toUpperCase() + s.slice(1)); }
+function funcoesDe({ produtoId, nicho, nome, descricao }) {
+  const p = (produtoId && porId('produtos', produtoId)) || (nicho && S.produtos.find(x => x.nicho === nicho && (x.funcoes || '').trim())) || null;
+  if (p && (p.funcoes || '').trim()) return listaFuncoes(p.funcoes);
+  if (nicho && (S.config['funcoes_' + nicho] || FUNCOES_PADRAO[nicho])) return listaFuncoes(S.config['funcoes_' + nicho] || FUNCOES_PADRAO[nicho]);
+  return listaFuncoes(descricao || p?.descricao || '');
+}
+function sistemasDoPedido(o) {
+  const its = (o.itens || []).map(i => ({ i, nicho: i.nicho || porId('produtos', i.produtoId)?.nicho || '' }));
+  const base = its.some(x => x.nicho) ? its.filter(x => x.nicho) : its;
+  return base.map(x => ({ nome: x.i.nome, funcoes: funcoesDe({ produtoId: x.i.produtoId, nicho: x.nicho, descricao: x.i.descricao }) }));
+}
+function ctxTermoPedido(o) { return { clienteId: o.clienteId, modelo: o.modelo, sistemas: sistemasDoPedido(o), pedido: o.numeroPedido ? 'nº ' + pad4(o.numeroPedido) : 'orçamento nº ' + pad4(o.numero), valor: totOrc(o).total }; }
+function ctxTermoVenda(v) {
+  const o = v.orcamentoId && porId('orcamentos', v.orcamentoId);
+  const nome = NICHOS_V[v.nicho] || 'Sistema';
+  return { clienteId: v.clienteId, modelo: v.prestador, sistemas: [{ nome, funcoes: funcoesDe({ nicho: v.nicho }) }], pedido: o?.numeroPedido ? 'nº ' + pad4(o.numeroPedido) : '—', valor: valorVenda(v) };
+}
+function textoTermo(ctx) {
+  const c = porId('clientes', ctx.clienteId) || {}; const em = emissor(ctx.modelo); const cf = S.config;
+  const varios = ctx.sistemas.length > 1;
+  const func = ctx.sistemas.map(s => (varios ? `▸ ${s.nome}\n` : '') + (s.funcoes.length ? s.funcoes.map(f => '• ' + f).join('\n') : '• [DESCREVA AS FUNCIONALIDADES DO PRODUTO]')).join('\n');
+  const m = { FORNECEDOR: em.nome, DOC_FORNECEDOR: em.doc, CLIENTE: c.razao || c.nome || '[CLIENTE]', DOC_CLIENTE: c.cpf ? (soDigitos(c.cpf).length === 14 ? 'CNPJ ' : 'CPF ') + c.cpf : '[CPF/CNPJ DO CLIENTE]', SISTEMAS: ctx.sistemas.map(s => s.nome).join(', '), PEDIDO: ctx.pedido || '—', VALOR: money(ctx.valor || 0), FUNCIONALIDADES: func, PRAZO_DIAS: cf.prazoDias || '2 (dois)', GARANTIA_DIAS: cf.garantiaDias || '90 (noventa)', SUPORTE: fmtTel(cf.suporteTel) || '[SEU WHATSAPP]', FORO: cf.foro || 'Piraju/SP' };
+  return (cf.termoUso || TERMO_PADRAO).replace(/\{\{(\w+)\}\}/g, (x, k) => m[k] ?? x);
+}
+// PDF de várias páginas A4
+function pdfDePaginas(cvs) {
+  const enc = new TextEncoder(); const partes = []; const offs = []; let pos = 0;
+  const add = p => { const b = typeof p === 'string' ? enc.encode(p) : p; partes.push(b); pos += b.length; };
+  const obj = (n, corpo) => { offs[n] = pos; add(`${n} 0 obj\n`); corpo(); add('\nendobj\n'); };
+  const n = cvs.length, Wp = 595.28, kids = cvs.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  cvs.forEach((cv, i) => {
+    const jpg = b64bytes(cv.toDataURL('image/jpeg', 0.88).split(',')[1]); const Hp = +(Wp * cv.height / cv.width).toFixed(2); const b = 3 + i * 3;
+    obj(b, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${Wp} ${Hp}] /Resources << /XObject << /Im${i} ${b + 1} 0 R >> >> /Contents ${b + 2} 0 R >>`));
+    obj(b + 1, () => { add(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); add(jpg); add('\nendstream'); });
+    const cont = `q ${Wp} 0 0 ${Hp} 0 0 cm /Im${i} Do Q`;
+    obj(b + 2, () => add(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`));
+  });
+  const tot = 3 + n * 3; const xref = pos;
+  add(`xref\n0 ${tot}\n0000000000 65535 f \n${Array.from({ length: tot - 1 }, (_, k) => String(offs[k + 1]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(partes, { type: 'application/pdf' });
+}
+async function desenharTermo(ctx) {
+  const W = 1240, H = 1754, M = 90, F = '"Segoe UI",Roboto,Arial,sans-serif', VERM = '#e10600', ESC = '#111114';
+  const em = emissor(ctx.modelo); const linhas = textoTermo(ctx).split('\n');
+  const logo = await carregarImg(logoOrc(ctx.modelo));
+  const pags = []; let cv, x, y;
+  const nova = () => {
+    cv = document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.textBaseline = 'top'; pags.push(cv);
+    if (pags.length === 1) {
+      x.fillStyle = ESC; x.fillRect(0, 0, W, 150); x.fillStyle = VERM; x.fillRect(0, 150, W, 7);
+      let tx = M; if (logo) { x.fillStyle = '#fff'; x.fillRect(M, 25, 100, 100); const k = Math.min(88 / logo.width, 88 / logo.height); x.drawImage(logo, M + 50 - logo.width * k / 2, 75 - logo.height * k / 2, logo.width * k, logo.height * k); tx = M + 120; }
+      x.font = `700 30px ${F}`; x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText(em.nome, tx, 42);
+      x.font = `400 20px ${F}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText([em.doc, fmtTel(S.config.suporteTel)].filter(Boolean).join('  ·  '), tx, 88);
+      y = 200;
+    } else { x.fillStyle = VERM; x.fillRect(0, 0, W, 6); y = 70; }
+  };
+  const garante = hh => { if (y + hh > H - 110) nova(); };
+  nova();
+  let primeira = true;
+  linhas.forEach(raw => {
+    const l = raw.trimEnd();
+    if (!l.trim()) { y += 14; return; }
+    let tam = 21, peso = 400, cor = '#2b2f36', ind = 0, al = 'left', antes = 0, txt = l.trim();
+    if (primeira) { primeira = false; tam = 34; peso = 800; cor = ESC; al = 'center'; }
+    else if (/^\d+\.\s/.test(txt)) { tam = 23; peso = 700; cor = VERM; antes = 12; }
+    else if (/^▸/.test(txt)) { tam = 21; peso = 700; cor = ESC; antes = 6; txt = txt.replace(/^▸\s*/, ''); }
+    else if (/^•/.test(txt)) { ind = 28; }
+    else if (/^(Fornecedor|Cliente|Sistema\(s\)|Pedido):/.test(txt)) { tam = 21; }
+    x.font = `${peso} ${tam}px ${F}`;
+    const larg = W - 2 * M - ind - (/^•/.test(txt) ? 18 : 0);
+    const ls = quebrarTexto(x, /^•/.test(txt) ? txt.replace(/^•\s*/, '') : txt, larg);
+    const lh = Math.round(tam * 1.45);
+    y += antes; garante(ls.length * lh);
+    ls.forEach((s, k) => {
+      x.font = `${peso} ${tam}px ${F}`; x.fillStyle = cor; x.textAlign = al;
+      if (/^•/.test(txt) && k === 0) { x.fillStyle = VERM; x.fillText('•', M + ind - 4, y); x.fillStyle = cor; }
+      const lab = /^(Fornecedor|Cliente|Sistema\(s\)|Pedido):/.exec(s);
+      if (lab && k === 0) { x.font = `700 ${tam}px ${F}`; x.fillText(lab[0], M, y); const wl = x.measureText(lab[0] + ' ').width; x.font = `${peso} ${tam}px ${F}`; x.fillText(s.slice(lab[0].length).trim(), M + wl, y); }
+      else x.fillText(s, al === 'center' ? W / 2 : M + ind + (/^•/.test(txt) ? 18 : 0), y);
+      y += lh;
+    });
+    if (tam === 34) { y += 6; x.fillStyle = VERM; x.fillRect(W / 2 - 45, y, 90, 6); y += 24; }
+  });
+  // caixa de aceite
+  const msg = `O pagamento do pedido ${ctx.pedido || ''} confirma que o Cliente leu e concorda com este Termo de Uso.`;
+  x.font = `600 21px ${F}`; let ls = quebrarTexto(x, msg, W - 2 * M - 60); garante(ls.length * 30 + 70); y += 20;
+  x.fillStyle = '#e6f6ea'; x.fillRect(M, y, W - 2 * M, ls.length * 30 + 36); x.fillStyle = '#2b8a3e'; x.textAlign = 'left'; ls.forEach((s, i) => x.fillText(s, M + 30, y + 18 + i * 30));
+  // rodapé em todas as páginas
+  pags.forEach((p, i) => { const c2 = p.getContext('2d'); c2.textBaseline = 'top'; c2.fillStyle = '#e3e6ea'; c2.fillRect(M, H - 80, W - 2 * M, 2); c2.font = `400 16px ${F}`; c2.fillStyle = '#8a9099'; c2.textAlign = 'left'; c2.fillText(`Termo de Uso · ${ctx.sistemas.map(s => s.nome).join(', ')}`.slice(0, 90), M, H - 62); c2.textAlign = 'right'; c2.fillText(`Página ${i + 1} de ${pags.length}`, W - M, H - 62); });
+  return pags;
+}
+function nomePdfTermo(ctx) { const c = porId('clientes', ctx.clienteId); return `Termo-de-uso-${slug(ctx.sistemas.map(s => s.nome).join('-')).slice(0, 40)}-${slug(c?.nome || 'cliente')}.pdf`; }
+async function pdfTermo(ctx) { toast('Gerando termo de uso…'); return pdfDePaginas(await desenharTermo(ctx)); }
+async function compartilharArquivos(arqs, texto, titulo) {
+  try { const fs = arqs.map(a => new File([a.blob], a.nome, { type: 'application/pdf' })); if (navigator.canShare && navigator.canShare({ files: fs })) { await navigator.share({ files: fs, text: texto, title: titulo }); return true; } }
+  catch (e) { if (e.name === 'AbortError') return true; }
+  arqs.forEach((a, i) => setTimeout(() => baixar(a.blob, a.nome), i * 600)); return false;
+}
+// Tela do termo (a partir de uma venda ou de um pedido)
+function abrirTermo(ctx, aoEnviar) {
+  const c = porId('clientes', ctx.clienteId); const txt = textoTermo(ctx); const pend = [...new Set(txt.match(/\[[A-ZÇÃÁÀÉÍÓÚÂÊÔÕ\/ -]+\]/g) || [])];
+  const msg = `Olá, ${primeiroNome(c?.responsavel || c?.nome)}! Segue o Termo de Uso do ${ctx.sistemas.map(s => s.nome).join(' e ')}, com tudo o que está incluso. O pagamento do pedido confirma o aceite dos termos. Qualquer dúvida, estou à disposição!`;
+  modal('📜 Termo de uso', `${pend.length ? `<div class="banner am"><div class="grow"><b>Faltam:</b> ${pend.map(h).join(', ')}<div class="hint">Preencha em Modelos e chave, nos dados do cliente ou nas funcionalidades do produto.</div></div></div>` : ''}
+    <div style="border:1px solid var(--bd);border-radius:10px;padding:16px;max-height:50vh;overflow:auto;font-size:13.5px;line-height:1.5;background:#fff;white-space:pre-wrap">${h(txt)}</div>`, {
+    largo: true,
+    botoes: [
+      { texto: '⬇️ Baixar PDF', manter: true, acao: async () => baixar(await pdfTermo(ctx), nomePdfTermo(ctx)) },
+      { texto: '📧 E-mail', manter: true, acao: async () => { baixar(await pdfTermo(ctx), nomePdfTermo(ctx)); location.href = `mailto:${c?.email || ''}?subject=${encodeURIComponent('Termo de uso — ' + ctx.sistemas.map(s => s.nome).join(', '))}&body=${encodeURIComponent(msg + '\n\n(PDF do termo em anexo)')}`; aoEnviar && aoEnviar(); } },
+      { texto: '💬 WhatsApp', classe: 'wa', manter: true, acao: async () => { const b = await pdfTermo(ctx); const foi = await compartilharArquivos([{ blob: b, nome: nomePdfTermo(ctx) }], msg, 'Termo de uso'); if (!foi) abrirWa(c?.telefone, msg + '\n\n(o PDF foi baixado: anexe em 📎 → Documento)'); aoEnviar && aoEnviar(); } }
+    ]
+  });
+}
+function cardConfigTermo(cf) {
+  return `<div class="card"><h3>📜 Termo de uso (vai junto com o pedido)</h3>
+    <p class="hint">O cliente recebe o pedido + este termo. <b>O pagamento confirma o aceite</b>, sem assinatura. As funcionalidades vêm do cadastro de cada produto. Campos: {{FORNECEDOR}}, {{DOC_FORNECEDOR}}, {{CLIENTE}}, {{DOC_CLIENTE}}, {{SISTEMAS}}, {{PEDIDO}}, {{VALOR}}, {{FUNCIONALIDADES}}, {{PRAZO_DIAS}}, {{GARANTIA_DIAS}}, {{SUPORTE}}, {{FORO}}.</p>
+    ${selectCampo('Documento da venda', 'documentoVenda', [['termo', 'Termo de uso (aceite pelo pagamento)'], ['contrato', 'Contrato para assinar (antigo)']], cf.documentoVenda || 'termo')}
+    <label class="f"><span>Texto do termo</span><textarea class="i" id="tmT" style="min-height:300px;font-size:13px">${h(cf.termoUso || TERMO_PADRAO)}</textarea></label>
+    <div class="row"><button class="btn p" id="tmS">Salvar termo</button><button class="btn" id="tmV">👁️ Ver exemplo em PDF</button><button class="btn err" id="tmR">↩️ Voltar ao texto padrão</button></div></div>`;
+}
+function ligarConfigTermo(el) {
+  $('#tmS', el).onclick = () => { const t = $('#tmT', el).value.trim(); S.config.termoUso = t && t !== TERMO_PADRAO.trim() ? t : ''; S.config.documentoVenda = $('[name=documentoVenda]', el).value; salvar(); toast('Termo salvo', 'ok'); render(); };
+  $('#tmR', el).onclick = () => confirmar('Voltar ao texto padrão do termo?', () => { S.config.termoUso = ''; salvar(); render(); });
+  $('#tmV', el).onclick = async () => { garantirCatalogo(); const p = S.produtos.find(x => x.nicho) || S.produtos[0]; const c = S.clientes[0] || {}; const ctx = { clienteId: c.id, modelo: S.config.prestadorPadrao || 'PF', sistemas: [{ nome: p?.nome || 'Sistema', funcoes: p ? funcoesDe({ produtoId: p.id, nicho: p.nicho, descricao: p.descricao }) : [] }], pedido: 'nº 0000', valor: num(p?.preco) }; baixar(await pdfTermo(ctx), 'Exemplo-termo-de-uso.pdf'); };
+}
+
 /* ---------- telas ---------- */
 function registrarOrcamentos() {
   view({
@@ -1275,7 +1466,7 @@ function registrarOrcamentos() {
       const filtros = { 'Abertos': o => ['Orçamento', 'Pedido enviado', 'Aprovado'].includes(o.status), 'Orçamentos': o => o.status === 'Orçamento', 'Pedidos': o => o.status === 'Pedido enviado', 'Aprovados': o => o.status === 'Aprovado', 'Finalizados': o => o.status === 'Finalizado', 'Recusados': o => o.status === 'Recusado', 'Todos': () => true };
       const l = S.orcamentos.filter(filtros[f]).filter(o => !q || norm(porId('clientes', o.clienteId)?.nome).includes(q) || String(o.numero).includes(q)).sort((a, b) => b.criado - a.criado);
       const aguard = S.orcamentos.filter(o => o.status === 'Pedido enviado').length, aprov = S.orcamentos.filter(o => o.status === 'Aprovado').length;
-      el.innerHTML = `${aguard || aprov ? `<div class="banner az"><div class="grow">${aguard ? `⏳ <b>${aguard}</b> pedido(s) aguardando o DE ACORDO do cliente. ` : ''}${aprov ? `✅ <b>${aprov}</b> aprovado(s) para finalizar a venda.` : ''}</div></div>` : ''}
+      el.innerHTML = `${aguard || aprov ? `<div class="banner az"><div class="grow">${aguard ? `⏳ <b>${aguard}</b> pedido(s) aguardando ${usaTermo() ? 'pagamento' : 'o DE ACORDO do cliente'}. ` : ''}${aprov ? `✅ <b>${aprov}</b> aprovado(s) para finalizar a venda.` : ''}</div></div>` : ''}
         <input class="i search" id="q" placeholder="🔎 Buscar por cliente ou número" value="${h(p.q || '')}">
         <div class="tabs">${Object.keys(filtros).map(k => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${k}</button>`).join('')}</div>
         <div class="list">${l.map(itemOrc).join('') || '<div class="empty">Nada por aqui.<br>Toque em <b>+ Orçamento</b>.</div>'}</div>`;
