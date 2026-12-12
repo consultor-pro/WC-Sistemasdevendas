@@ -546,6 +546,8 @@ function formVenda(v, clienteId) {
     <div class="grid g2" id="loginV">${campo('Usuário do sistema (login)', 'loginUsuario', v.loginUsuario || '', 'text', 'autocapitalize="none" placeholder="ex.: joao"')}${campo('Senha inicial (mín. 6)', 'loginSenha', v.loginSenha || '', 'text', 'autocapitalize="none" placeholder="ex.: oficina2026"')}</div>
     <p class="hint" id="loginH" style="margin-top:-4px">Login usado só no sistema da oficina. O cliente pode trocar a senha depois em Configurações.</p>
     ${campo('Link do sistema do cliente (GitHub Pages)', 'link', v.link || '', 'text', 'placeholder="https://wc-desenvolvimento.github.io/NOME-DO-CLIENTE/"')}
+    ${campo('Código da licença', 'codigoLicenca', v.codigo || '', 'text', 'placeholder="gerado sozinho" autocomplete="off"')}
+    <p class="hint" style="margin-top:-4px">Só mude se o sistema já foi publicado com outro código (ex.: o Claude publicou para você). Tem que ser igual ao do sistema, senão a licença trava.</p>
     <label class="f"><span>Logo do cliente (para o sistema)</span><div class="row">${v.logo ? `<img src="${v.logo}" style="width:48px;height:48px;object-fit:contain;border:1px solid var(--bd);border-radius:8px">` : ''}<input type="file" id="vLogo" accept="image/*"></div></label>
     ${campo('Observações', 'obs', v.obs, 'textarea')}</form>`, {
     largo: true,
@@ -560,7 +562,9 @@ function formVenda(v, clienteId) {
       if (!cli) { toast('Escolha o cliente', 'erro'); return false; }
       d.loginUsuario = (d.loginUsuario || '').trim(); d.loginSenha = (d.loginSenha || '').trim();
       if (NICHOS_LOGIN.includes(d.nicho) && (d.loginUsuario || d.loginSenha) && (d.loginUsuario.length < 3 || d.loginSenha.length < 6)) { toast('Login: usuário com 3+ letras e senha com 6+ caracteres', 'erro'); return false; }
-      if (!v.codigo || (novo && v.nicho !== d.nicho)) v.codigo = codigoLic(d.nicho);
+      const codDig = String(d.codigoLicenca || '').trim().toLowerCase(); delete d.codigoLicenca;
+      if (codDig && !/^[a-z0-9-]{4,40}$/.test(codDig)) { toast('Código da licença inválido', 'erro'); return false; }
+      if (codDig) v.codigo = codDig; else if (!v.codigo || (novo && v.nicho !== d.nicho)) v.codigo = codigoLic(d.nicho);
       const eraPago = v.pagamento === 'Pago';
       const s = upsert('vendas', Object.assign(v, d, { clienteId: cli }));
       if (d.pagamento === 'Pago' && !eraPago) registrarPagamento(s); else if (d.pagamento !== 'Pago' && eraPago) removerLancamentoRef(s.id);
