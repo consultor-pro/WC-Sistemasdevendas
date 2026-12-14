@@ -1157,8 +1157,8 @@ function finalizarVendaOrc(o) {
       const d = lerForm($('#ff'));
       const its = (o.itens || []).map(i => ({ i, bruto: num(i.qtd) * num(i.preco), liq: num(i.qtd) * (num(i.preco) - num(i.desc)), nicho: i.nicho || porId('produtos', i.produtoId)?.nicho || '' }));
       const sis = its.filter(x => x.nicho);
-      const grupos = sis.length ? sis.map(x => ({ nicho: x.nicho, itens: [x] })) : [{ nicho: '', itens: [] }];
-      its.filter(x => !x.nicho).forEach(x => grupos[0].itens.push(x));
+      // um pedido = uma venda só (com todos os itens)
+      const grupos = [{ nicho: sis.length ? sis[0].nicho : '', itens: its }];
       const totLiq = its.reduce((s, x) => s + x.liq, 0) || 1;
       const ids = [];
       grupos.forEach((g, k) => {
@@ -1173,11 +1173,25 @@ function finalizarVendaOrc(o) {
       if (o.termoId && d.pagamento === 'Pago') { const tm = porId('termos', o.termoId); if (tm) { tm.status = 'Assinado'; tm.aceitoEm = d.dataPagamento || hojeISO(); upsert('termos', tm); } }
       if (c && c.etapa !== 'Implantado' && c.etapa !== 'Pós-venda') { if (!c.nicho && grupos[0].nicho) c.nicho = grupos[0].nicho; mudarEtapa(c, 'Fechado'); }
       render();
-      modal('🎉 Venda finalizada', `<p>${ids.length > 1 ? `Foram criadas <b>${ids.length} vendas</b>` : 'A venda foi criada'} a partir do ${numDoc(o).toLowerCase()}.</p><p><b>Próximos passos para entregar:</b></p><ol style="padding-left:20px;line-height:1.6"><li>Abra a venda e toque em <b>⚙️ Gerar sistema do cliente</b>.</li><li>Publique no GitHub e cole o link na venda.</li><li>Envie com <b>📧 Entrega por e-mail</b> (botão “Instalar o app”) ou <b>💬 Mensagem de entrega</b> no WhatsApp.</li></ol>`, {
+      modal('🎉 Venda finalizada', `<p>A venda foi criada a partir do ${numDoc(o).toLowerCase()}.</p><p><b>Próximos passos para entregar:</b></p><ol style="padding-left:20px;line-height:1.6"><li>Abra a venda e toque em <b>⚙️ Gerar sistema do cliente</b>.</li><li>Publique no GitHub e cole o link na venda.</li><li>Envie com <b>📧 Entrega por e-mail</b> (botão “Instalar o app”) ou <b>💬 Mensagem de entrega</b> no WhatsApp.</li></ol>`, {
         botoes: [{ texto: 'Fechar' }, { texto: '💼 Abrir a venda', classe: 'p', acao: () => detalheVenda(ids[0]) }]
       });
     } }]
   });
+}
+function juntarVendasPedido(o) {
+  const vs = (o.vendaIds || []).map(id => porId('vendas', id)).filter(Boolean); if (vs.length < 2) return;
+  confirmar(`Juntar as <b>${vs.length} vendas</b> do ${numDoc(o).toLowerCase()} em <b>uma venda só</b>? Os valores são somados e o caixa é ajustado.`, () => {
+    const base = vs[0]; const outras = vs.slice(1);
+    base.valor = Math.round(vs.reduce((s, v) => s + num(v.valor), 0) * 100) / 100;
+    base.desconto = Math.round(vs.reduce((s, v) => s + num(v.desconto), 0) * 100) / 100;
+    base.obs = `${numDoc(o)}: ${(o.itens || []).map(i => i.nome).join(', ')}`;
+    ['link', 'loginUsuario', 'loginSenha', 'logo'].forEach(k => { if (!base[k]) { const x = outras.find(v => v[k]); if (x) base[k] = x[k]; } });
+    outras.forEach(v => { removerLancamentoRef(v.id); remover('vendas', v.id); });
+    removerLancamentoRef(base.id); upsert('vendas', base); if (base.pagamento === 'Pago') registrarPagamento(base);
+    o.vendaIds = [base.id]; upsert('orcamentos', o);
+    toast('Vendas juntadas ✔', 'ok'); render(); detalheVenda(base.id);
+  }, '🔗 Juntar', 'p');
 }
 function detalheOrcamento(id) {
   const o = porId('orcamentos', id); if (!o) return; const c = porId('clientes', o.clienteId); const t = totOrc(o);
@@ -1196,6 +1210,7 @@ function detalheOrcamento(id) {
       ${st === 'Pedido enviado' ? (usaTermo() ? '<button class="btn ok" data-a="finalizar">💵 Cliente pagou — finalizar venda</button><button class="btn err" data-a="recusar">❌ Cliente desistiu</button>' : '<button class="btn ok" data-a="aprovar">✅ Cliente respondeu DE ACORDO</button><button class="btn err" data-a="recusar">❌ Cliente recusou</button>') : ''}
       ${o.numeroPedido || usaTermo() ? '<button class="btn" data-a="termo">📜 Termo de uso</button>' : ''}
       ${st === 'Aprovado' ? '<button class="btn ok" data-a="finalizar">🏁 Finalizar venda</button>' : ''}
+      ${st === 'Finalizado' && (o.vendaIds || []).filter(x => porId('vendas', x)).length > 1 ? '<button class="btn p" data-a="juntar">🔗 Juntar em uma venda só</button>' : ''}
       ${st === 'Finalizado' ? (o.vendaIds || []).map((vid, i) => `<button class="btn p" data-vd="${vid}">💼 Abrir venda${(o.vendaIds || []).length > 1 ? ' ' + (i + 1) : ''}</button>`).join('') : ''}
       <button class="btn" data-a="dup">📑 Duplicar como novo orçamento</button>
     </div>`, {
@@ -1205,6 +1220,7 @@ function detalheOrcamento(id) {
         const a = b.dataset.a;
         if (a === 'pdf') baixar(await pdfOrc(o), nomePdfOrc(o));
         if (a === 'termo') { fechar(); abrirTermoPedido(o); }
+        if (a === 'juntar') { fechar(); juntarVendasPedido(o); }
         if (a === 'wa') enviarWhatsOrc(o);
         if (a === 'email') enviarEmailOrc(o);
         if (a === 'pedido') { fechar(); transformarEmPedido(o); }
